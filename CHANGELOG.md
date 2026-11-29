@@ -3,6 +3,8 @@
 All notable changes to the TBC Anniversary port of ItemRack will be documented in this file.
 
 ## [Development]
+- **Diagnostics for set-to-bank transfers (no behaviour change)**: `/itemrack dump` now records each step of a right-click set transfer to the bank: the target bank slot, the item found, the cursor state after the pickup, and the result of the drop.
+
 
 
 ## [4.60-beta4] - 2026-11-29

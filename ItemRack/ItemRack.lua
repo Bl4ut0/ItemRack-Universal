@@ -9567,17 +9567,22 @@ function ItemRack.PutBankedSet(setname)
 	for _,i in pairs(ItemRackUser.Sets[setname].equip) do
 		if i~=0 then
 			freeBag,freeSlot = ItemRack.FindBankSpace()
+			ItemRack.Debug("Equip","PutBankedSet set",setname,"item",i,"target",freeBag,freeSlot,"bankOpen",ItemRack.BankOpen)
 			if freeBag then
 				inv,bag,slot = ItemRack.FindItem(i)
+				ItemRack.Debug("Equip","PutBankedSet found inv",inv,"bag",bag,"slot",slot)
 				if inv then
 					PickupInventoryItem(inv)
 				elseif bag then
 					PickupContainerItem(bag,slot)
 				end
+				ItemRack.Debug("Equip","PutBankedSet cursor after pickup",GetCursorInfo())
 				if CursorHasItem() then
 					PickupContainerItem(freeBag,freeSlot)
+					ItemRack.Debug("Equip","PutBankedSet after drop cursor",GetCursorInfo(),"target link",GetContainerItemLink(freeBag,freeSlot))
 				end
 			else
+				ItemRack.Debug("Equip","PutBankedSet no bank space for item",i)
 				ItemRack.Print("Not enough room in bank to store all items from '"..setname.."'.")
 				return
 			end

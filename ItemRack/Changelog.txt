@@ -1,4 +1,6 @@
 __ Development __
+- Diagnostics: /itemrack dump now records each step of a right-click set transfer to the bank (target slot, item found, cursor state and drop result). No behaviour change.
+
 
 __ New in 4.60-beta4 - By Bl4ut0 __
 - Minimap icon: no longer forces LibDBIcon's default 17px icon position. The split set icon restores the icon's original geometry when it returns to a solid icon, so buttons shrunk by EllesmereUI no longer spill past their edges.
