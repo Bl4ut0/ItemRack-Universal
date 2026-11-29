@@ -1,4 +1,27 @@
 __ Development __
+- Forever bank: ItemRack now uses the bank tabs (tab 6 is the main bank) instead of the Classic bank containers, so bank transfers use the real contents.
+
+- Set transfer to bank: items go into bank bags before the main bank container, which refused them on Forever.
+
+- Set transfer to bank: fixed "That item doesn't go in that container". Occupied slots whose item data had not loaded were treated as empty.
+
+- Diagnostics: /itemrack dump now records each step of a right-click set transfer to the bank (target slot, item found, cursor state and drop result). No behaviour change.
+
+
+__ New in 4.60-beta4 - By Bl4ut0 __
+- Minimap icon: no longer forces LibDBIcon's default 17px icon position. The split set icon restores the icon's original geometry when it returns to a solid icon, so buttons shrunk by EllesmereUI no longer spill past their edges.
+
+__ New in 4.60-beta3 - By Bl4ut0 __
+- Diagnostics: /itemrack dump now includes the raw client error for the last failed equipment transaction, the last ten Alt+click slot toggles and their result, and the options window's first-open timing. No behaviour change.
+
+__ New in 4.60-beta2 - By Bl4ut0 __
+- Darkspear Islands: added to the bundled PVP event zone list. Existing installs receive it once (custom PVP zones are kept, and a zone you remove stays removed).
+- Bind on Equip alert: when a set swap fails, ItemRack names any Bind on Equip items in that set that are still unbound in your bags. Equip each once manually, then retry.
+
+__ New in 4.60-beta1 - By Bl4ut0 __
+- Forever combat-boundary snapshot optimization (#42): replaced per-slot/per-mode bag scans in RefreshQuickAccessMenuSnapshots with single-pass batch discovery (scanning each bag slot once across all quick-access slots and calling ItemRackTooltip:SetBagItem at most once per matching item), added input-change skip checks across combat_entry_refresh, combat_exit_refresh, and inventory_refresh when bags/gear/settings are unchanged (with 600s max-age refresh and combat-preservation invalidation), excluded ItemRackTooltip from ItemRack's own set-tooltip hooks, and added a GetContainerItemInfo isBound fast path in IsSoulbound before tooltip fallback.
+- Idle OnUpdate & timer fixes: moved steady-state CooldownUpdate (1s) and CheckForMountedEvents (0.5s, now started only when an Anymount or Swimming event is enabled) onto C_Timer.NewTicker so ItemRackFrame stays hidden at idle instead of running OnUpdate every frame; fixed SpecChangeTimer repeating every 0.5s forever after a spec event; fixed ItemRack.OnUpdate forward-removal timer skipping and self-rearming timer cancellation.
+- Raid event & hot-path optimizations: scoped UNIT_AURA, UNIT_SPELLCAST_*, and UNIT_INVENTORY_CHANGED to "player" via RegisterUnitEvent (retaining global UNIT_AURA only when an approved UNIT_AURA Script trigger is enabled); cached compiled Script event chunks in ProcessScriptTriggers; added fast base-ID rejection in SameItemFields and ShowSetInTooltip=OFF early returns in tooltip hooks; skipped 5-bag lock scans when AutoQueue is idle and reused a single ItemLocation in AnythingLocked; reused per-set QueueFieldProxy tables, CooldownCache entries, and coalesced BAG_UPDATE Queue-page refreshes in Options; gated off-by-default debug formatting/stack traces and fixed O(N^2 log N) set sorting in BuildMenu.
 
 __ New in 4.59 - By Bl4ut0 __
 - #38 beta18: inferred Hybrid sets must match their saved worn items; another set's AutoQueue membership alone cannot label gear as that set. Active-set queue matching/authority remains unchanged. Reporter-derived regression added; live acceptance pending.

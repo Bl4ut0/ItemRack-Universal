@@ -167,7 +167,20 @@ function ItemRack.FindPlayerAura(buff, spellID)
 	spellID = public(spellID) and type(spellID)=="number" and spellID or nil
 	-- Item-linked self effects may be helpful or harmful. Existing event callers
 	-- that supply only a buff name keep their helpful-only lookup semantics.
-	local filters = spellID and {"HELPFUL","HARMFUL"} or {"HELPFUL"}
+	local filters
+	if spellID then
+		filters = ItemRack.AuraFiltersBoth
+		if not filters then
+			filters = {"HELPFUL","HARMFUL"}
+			ItemRack.AuraFiltersBoth = filters
+		end
+	else
+		filters = ItemRack.AuraFiltersHelpful
+		if not filters then
+			filters = {"HELPFUL"}
+			ItemRack.AuraFiltersHelpful = filters
+		end
+	end
 	if C_UnitAuras then
 		if spellID and C_UnitAuras.GetUnitAuraBySpellID then
 			local ok,aura=pcall(C_UnitAuras.GetUnitAuraBySpellID,"player",spellID)
@@ -216,20 +229,14 @@ function ItemRack.FindPlayerAura(buff, spellID)
 		end
 	end
 	if UnitBuff then
-		local ok, result = pcall(function()
-			for i = 1, 40 do
-				local name = UnitBuff("player", i)
-				if not name then break end
-				if issecretvalue and issecretvalue(name) then
-					-- Cannot compare secret values directly
-				elseif name == buff then
-					return name
-				end
+		for i = 1, 40 do
+			local ok, name = pcall(UnitBuff, "player", i)
+			if not ok or not name then break end
+			if issecretvalue and issecretvalue(name) then
+				-- Cannot compare secret values directly
+			elseif name == buff then
+				return name
 			end
-			return nil
-		end)
-		if ok and result then
-			return result
 		end
 	end
 	if spellID and UnitDebuff then
@@ -251,37 +258,25 @@ function ItemRack.FindAuraByName(name, unit, filter)
 		return ItemRack.FindPlayerAura(name)
 	end
 	if UnitBuff then
-		local ok, result = pcall(function()
-			for i = 1, 40 do
-				local buffName = UnitBuff(unit, i, filter)
-				if not buffName then break end
-				if issecretvalue and issecretvalue(buffName) then
-					-- Cannot compare secret values directly
-				elseif buffName == name then
-					return buffName
-				end
+		for i = 1, 40 do
+			local ok, buffName = pcall(UnitBuff, unit, i, filter)
+			if not ok or not buffName then break end
+			if issecretvalue and issecretvalue(buffName) then
+				-- Cannot compare secret values directly
+			elseif buffName == name then
+				return buffName
 			end
-			return nil
-		end)
-		if ok and result then
-			return result
 		end
 	end
 	if UnitDebuff then
-		local ok, result = pcall(function()
-			for i = 1, 40 do
-				local debuffName = UnitDebuff(unit, i, filter)
-				if not debuffName then break end
-				if issecretvalue and issecretvalue(debuffName) then
-					-- Cannot compare secret values directly
-				elseif debuffName == name then
-					return debuffName
-				end
+		for i = 1, 40 do
+			local ok, debuffName = pcall(UnitDebuff, unit, i, filter)
+			if not ok or not debuffName then break end
+			if issecretvalue and issecretvalue(debuffName) then
+				-- Cannot compare secret values directly
+			elseif debuffName == name then
+				return debuffName
 			end
-			return nil
-		end)
-		if ok and result then
-			return result
 		end
 	end
 	return nil
@@ -621,11 +616,19 @@ ItemRack.Menu = {}
 ItemRack.PinnedMenu = {}
 ItemRack.MenuSnapshots = {}
 ItemRack.LockList = {} -- index -2 to 11, flag whether item is tagged already for swap
-if ItemRack.IsClassic() then
-	ItemRack.BankSlots = { -1,5,6,7,8,9,10 }
-elseif ItemRack.IsBCC() or ItemRack.IsWrath() or ItemRack.IsCata() then
-	ItemRack.BankSlots = { -1,5,6,7,8,9,10,11 }
+-- Bank containers to scan. Forever (retail-style character bank tabs; TOC 16001 also
+-- falls in the Classic TOC range, so it is checked first) uses bank tabs 6-14, where tab 6 is
+-- the main bank. Classic/BCC/Wrath/Cata use container -1 plus bank bags.
+function ItemRack.ResolveBankSlots()
+	if ItemRack.IsForever() then
+		return { 6,7,8,9,10,11,12,13,14 }
+	elseif ItemRack.IsClassic() then
+		return { -1,5,6,7,8,9,10 }
+	elseif ItemRack.IsBCC() or ItemRack.IsWrath() or ItemRack.IsCata() then
+		return { -1,5,6,7,8,9,10,11 }
+	end
 end
+ItemRack.BankSlots = ItemRack.ResolveBankSlots()
 ItemRack.KnownItems = {} -- cache of known item locations for fast lookup
 
 ItemRack.SlotInfo = {
@@ -2309,9 +2312,21 @@ end
 
 
 
+function ItemRack.RegisterPlayerUnitEvent(frame,event)
+	if not frame or not event then return end
+	if type(frame.RegisterUnitEvent) == "function" then
+		local ok = pcall(frame.RegisterUnitEvent, frame, event, "player")
+		if ok then return end
+	end
+	frame:RegisterEvent(event)
+end
+
 function ItemRack.OnUnitAura(self,event,unit)
 	if unit=="player" and ItemRack.PeriodicQueueCheck then
-		ItemRack.PeriodicQueueCheck()
+		if (not ItemRackUser or ItemRackUser.EnableQueues=="ON")
+		or (ItemRack.SpecialItems and ItemRack.SpecialItems.HasActiveTracking and ItemRack.SpecialItems.HasActiveTracking()) then
+			ItemRack.PeriodicQueueCheck()
+		end
 	end
 end
 
@@ -2644,24 +2659,29 @@ function ItemRack.OnActiveTalentGroupChanged()
 end
 
 function ItemRack.OnSetBagItem(tooltip, bag, slot)
-	if not bag or not slot then return end
+	if not tooltip or tooltip == ItemRackTooltip or not bag or not slot then return end
+	if ItemRackSettings.ShowTooltips ~= "ON" or ItemRackSettings.ShowSetInTooltip ~= "ON" then return end
 	ItemRack.ListSetsHavingItem(tooltip, ItemRack.GetID(bag, slot))
 end
 
 function ItemRack.OnSetInventoryItem(tooltip, unit, inv_slot)
+	if not tooltip or tooltip == ItemRackTooltip then return end
 	if unit and unit ~= "player" then return end
 	if not inv_slot then return end
+	if ItemRackSettings.ShowTooltips ~= "ON" or ItemRackSettings.ShowSetInTooltip ~= "ON" then return end
 	ItemRack.ListSetsHavingItem(tooltip, ItemRack.GetID(inv_slot))
 end
 
 function ItemRack.OnSetHyperlink(tooltip, link)
+	if not tooltip or tooltip == ItemRackTooltip then return end
+	if ItemRackSettings.ShowTooltips ~= "ON" or ItemRackSettings.ShowSetInTooltip ~= "ON" then return end
 	if type(link) == "string" and not (issecretvalue and issecretvalue(link)) then
 		ItemRack.ListSetsHavingItem(tooltip,ItemRack.GetIRString(link))
 	end
 end
 
 function ItemRack.OnTooltipItemData(tooltip, data)
-	if not tooltip or (tooltip.IsForbidden and tooltip:IsForbidden()) then return end
+	if not tooltip or tooltip == ItemRackTooltip or (tooltip.IsForbidden and tooltip:IsForbidden()) then return end
 	if ItemRackSettings.ShowTooltips ~= "ON" or ItemRackSettings.ShowSetInTooltip ~= "ON" then return end
 
 	local tooltipName = tooltip.GetName and tooltip:GetName()
@@ -2803,7 +2823,7 @@ function ItemRack.RegisterSetTooltipHooks()
 		if not tip or not tip.HookScript then return end
 		if tip.HasScript and not tip:HasScript("OnTooltipSetItem") then return end
 		pcall(tip.HookScript, tip, "OnTooltipSetItem", function(self)
-			if not self or (self.IsForbidden and self:IsForbidden()) then return end
+			if not self or self == ItemRackTooltip or (self.IsForbidden and self:IsForbidden()) then return end
 			if ItemRackSettings.ShowTooltips ~= "ON" or ItemRackSettings.ShowSetInTooltip ~= "ON" then return end
 			if type(self.GetItem) == "function" then
 				local ok, _, link = pcall(self.GetItem, self)
@@ -2839,7 +2859,7 @@ do
 		if ItemRackSettings.ShowTooltips ~= "ON" or ItemRackSettings.ShowSetInTooltip ~= "ON" then
 			return
 		end
-		if not tooltip or not id or id == 0 or id == "0" then return end
+		if not tooltip or tooltip == ItemRackTooltip or not id or id == 0 or id == "0" then return end
 		if tooltip.IsForbidden and tooltip:IsForbidden() then return end
 
 		local tooltipName = tooltip.GetName and tooltip:GetName()
@@ -2970,14 +2990,14 @@ function ItemRack.InitCore()
 	--if not disable_delayed_swaps then
 		-- in the event delayed swaps while casting don't work well,
 		-- make disable_delayed_swaps=1 at top of this file to disable it
-	ItemRackFrame:RegisterEvent("UNIT_SPELLCAST_START")
-	ItemRackFrame:RegisterEvent("UNIT_SPELLCAST_STOP")
-	ItemRackFrame:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
-	ItemRackFrame:RegisterEvent("UNIT_SPELLCAST_INTERRUPTED")
-	ItemRackFrame:RegisterEvent("UNIT_SPELLCAST_FAILED")
-	ItemRackFrame:RegisterEvent("UNIT_SPELLCAST_CHANNEL_START")
-	ItemRackFrame:RegisterEvent("UNIT_SPELLCAST_CHANNEL_STOP")
-	ItemRackFrame:RegisterEvent("UNIT_AURA")
+	ItemRack.RegisterPlayerUnitEvent(ItemRackFrame, "UNIT_SPELLCAST_START")
+	ItemRack.RegisterPlayerUnitEvent(ItemRackFrame, "UNIT_SPELLCAST_STOP")
+	ItemRack.RegisterPlayerUnitEvent(ItemRackFrame, "UNIT_SPELLCAST_SUCCEEDED")
+	ItemRack.RegisterPlayerUnitEvent(ItemRackFrame, "UNIT_SPELLCAST_INTERRUPTED")
+	ItemRack.RegisterPlayerUnitEvent(ItemRackFrame, "UNIT_SPELLCAST_FAILED")
+	ItemRack.RegisterPlayerUnitEvent(ItemRackFrame, "UNIT_SPELLCAST_CHANNEL_START")
+	ItemRack.RegisterPlayerUnitEvent(ItemRackFrame, "UNIT_SPELLCAST_CHANNEL_STOP")
+	ItemRack.RegisterPlayerUnitEvent(ItemRackFrame, "UNIT_AURA")
 	ItemRackFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 	ItemRackFrame:RegisterEvent("PLAYER_LEAVING_WORLD")
 	ItemRackFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
@@ -2993,7 +3013,12 @@ function ItemRack.InitCore()
 	end
 	ItemRackFrame:RegisterEvent("MODIFIER_STATE_CHANGED")
 	--end
-	ItemRack.StartTimer("CooldownUpdate")
+	if C_Timer and C_Timer.NewTicker then
+		if ItemRack.CooldownTicker then ItemRack.CooldownTicker:Cancel() end
+		ItemRack.CooldownTicker = C_Timer.NewTicker(1, ItemRack.CooldownUpdate)
+	else
+		ItemRack.StartTimer("CooldownUpdate")
+	end
 	ItemRack.ReflectAlpha()
 
 	SlashCmdList["ItemRack"] = ItemRack.SlashHandler
@@ -3168,6 +3193,29 @@ function ItemRack.SetButton20Visual(currentSetName, hybridSetName)
 	end
 end
 
+-- Captures the minimap icon's geometry as it stands before ItemRack first splits it.
+-- Whatever LibDBIcon or another addon (e.g. EllesmereUI) set is kept and restored exactly.
+function ItemRack.CaptureIconGeometry(icon)
+	local geo = { points = {}, tc = { icon:GetTexCoord() } }
+	for i = 1, icon:GetNumPoints() do
+		geo.points[i] = { icon:GetPoint(i) }
+	end
+	geo.width, geo.height = icon:GetSize()
+	return geo
+end
+
+-- Returns the left, top, width and height of the icon box inside the button.
+-- Uses the captured TOPLEFT offset when present, otherwise centres the icon.
+function ItemRack.GetIconBox(button, geo)
+	for _, p in ipairs(geo.points) do
+		if p[1] == "TOPLEFT" and p[2] == button then
+			return p[4] or 0, p[5] or 0, geo.width, geo.height
+		end
+	end
+	local bw, bh = button:GetWidth() or 0, button:GetHeight() or 0
+	return (bw - geo.width) / 2, -(bh - geo.height) / 2, geo.width, geo.height
+end
+
 function ItemRack.SetMinimapButtonVisual(currentSetName, hybridSetName)
 	local button = _G["LibDBIcon10_ItemRack"]
 	if not button then return end
@@ -3186,101 +3234,82 @@ function ItemRack.SetMinimapButtonVisual(currentSetName, hybridSetName)
 		local set1Icon = ItemRackUser.Sets[currentSetName].icon or customTexture
 		local set2Icon = isCustomSplit and customTexture or (ItemRackUser.Sets[hybridSetName].icon or customTexture)
 
+		-- Record the icon's geometry once, before ItemRack changes it, so a solid icon can restore it.
+		if not button._ItemRackNativeIcon then
+			button._ItemRackNativeIcon = ItemRack.CaptureIconGeometry(icon)
+		end
+		local left, top, boxW, boxH = ItemRack.GetIconBox(button, button._ItemRackNativeIcon)
+		local halfWidth = boxW / 2
+
 		local splitIcon = button.SplitIcon
 		local divider = button.Divider
-
-		if not splitIcon and button.CreateTexture then
+		if not splitIcon then
 			splitIcon = button:CreateTexture(nil, "ARTWORK")
 			button.SplitIcon = splitIcon
 		end
-		if not divider and button.CreateTexture then
+		if not divider then
 			divider = button:CreateTexture(nil, "ARTWORK", nil, 7)
 			button.Divider = divider
 		end
 
-		-- Native LibDBIcon circular inset: 17x17 at TOPLEFT 7, -6
-		local insetX, insetY = 7, -6
-		local iconSize = 17
-		local halfWidth = 8.5
-
 		-- Left half: active queue set
-		if icon.ClearAllPoints then icon:ClearAllPoints() end
-		if icon.SetPoint then icon:SetPoint("TOPLEFT", button, "TOPLEFT", insetX, insetY) end
-		if icon.SetSize then icon:SetSize(halfWidth, iconSize) end
-		if icon.SetTexCoord then icon:SetTexCoord(0.05, 0.5, 0.05, 0.95) end
-		if icon.SetTexture then icon:SetTexture(set1Icon) end
-		if icon.Show then icon:Show() end
+		icon:ClearAllPoints()
+		icon:SetPoint("TOPLEFT", button, "TOPLEFT", left, top)
+		icon:SetSize(halfWidth, boxH)
+		icon:SetTexCoord(0.05, 0.5, 0.05, 0.95)
+		icon:SetTexture(set1Icon)
+		icon:Show()
 
 		-- Right half: detected gear set
-		if splitIcon then
-			if splitIcon.ClearAllPoints then splitIcon:ClearAllPoints() end
-			if splitIcon.SetPoint then splitIcon:SetPoint("TOPLEFT", button, "TOPLEFT", insetX + halfWidth, insetY) end
-			if splitIcon.SetSize then splitIcon:SetSize(halfWidth, iconSize) end
-			if splitIcon.SetTexCoord then splitIcon:SetTexCoord(0.5, 0.95, 0.05, 0.95) end
-			if splitIcon.SetTexture then splitIcon:SetTexture(set2Icon) end
-			if splitIcon.Show then splitIcon:Show() end
-		end
+		splitIcon:ClearAllPoints()
+		splitIcon:SetPoint("TOPLEFT", button, "TOPLEFT", left + halfWidth, top)
+		splitIcon:SetSize(halfWidth, boxH)
+		splitIcon:SetTexCoord(0.5, 0.95, 0.05, 0.95)
+		splitIcon:SetTexture(set2Icon)
+		splitIcon:Show()
 
-		-- Center divider line (1px, within 17px height so it sits under the gold circular tracking border)
-		if divider then
-			if divider.ClearAllPoints then divider:ClearAllPoints() end
-			if divider.SetPoint then
-				divider:SetPoint("TOP", button, "TOPLEFT", insetX + halfWidth, insetY)
-				divider:SetPoint("BOTTOM", button, "TOPLEFT", insetX + halfWidth, insetY - iconSize)
-			end
-			if divider.SetWidth then divider:SetWidth(1) end
-			if divider.SetTexture then divider:SetTexture("Interface\\Buttons\\WHITE8X8") end
-			if divider.SetVertexColor then divider:SetVertexColor(1, 0.82, 0, 0.9) end
-			if divider.Show then divider:Show() end
-		end
+		-- Centre divider line spanning the icon box
+		divider:ClearAllPoints()
+		divider:SetPoint("TOP", button, "TOPLEFT", left + halfWidth, top)
+		divider:SetPoint("BOTTOM", button, "TOPLEFT", left + halfWidth, top - boxH)
+		divider:SetWidth(1)
+		divider:SetTexture("Interface\\Buttons\\WHITE8X8")
+		divider:SetVertexColor(1, 0.82, 0, 0.9)
+		divider:Show()
 
-		-- Prevent LibDBIcon mouse/drag events from resetting half-split texcoords
+		-- LibDBIcon resets texcoords on mouse events; keep the half-split coords while split.
 		if not icon._ItemRackOrigUpdateCoord and icon.UpdateCoord then
 			icon._ItemRackOrigUpdateCoord = icon.UpdateCoord
 		end
 		icon.UpdateCoord = function(self)
-			if self.SetTexCoord then
-				self:SetTexCoord(0.05, 0.5, 0.05, 0.95)
-			end
-		end
-
-		-- Optional engine alpha mask for clients with CreateMaskTexture
-		if button.CreateMaskTexture and not button.CircleMask then
-			local mask = button:CreateMaskTexture()
-			mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-			mask:SetSize(iconSize, iconSize)
-			mask:SetPoint("TOPLEFT", button, "TOPLEFT", insetX, insetY)
-			button.CircleMask = mask
-		end
-		if button.CircleMask then
-			if icon.AddMaskTexture then icon:AddMaskTexture(button.CircleMask) end
-			if splitIcon and splitIcon.AddMaskTexture then splitIcon:AddMaskTexture(button.CircleMask) end
+			self:SetTexCoord(0.05, 0.5, 0.05, 0.95)
 		end
 	else
-		-- Restore solid icon inside native LibDBIcon 17x17 circular inset
-		if button.SplitIcon and button.SplitIcon.Hide then button.SplitIcon:Hide() end
-		if button.Divider and button.Divider.Hide then button.Divider:Hide() end
-
+		-- Leaving split: hide the extra pieces and put back the captured icon geometry.
+		if button.SplitIcon then button.SplitIcon:Hide() end
+		if button.Divider then button.Divider:Hide() end
 		if icon._ItemRackOrigUpdateCoord then
 			icon.UpdateCoord = icon._ItemRackOrigUpdateCoord
 			icon._ItemRackOrigUpdateCoord = nil
+		end
+
+		local geo = button._ItemRackNativeIcon
+		if geo then
+			icon:ClearAllPoints()
+			for _, p in ipairs(geo.points) do
+				icon:SetPoint(p[1], p[2], p[3], p[4], p[5])
+			end
+			icon:SetSize(geo.width, geo.height)
+			icon:SetTexCoord(unpack(geo.tc))
+			button._ItemRackNativeIcon = nil
 		end
 
 		local solidTexture = "Interface\\AddOns\\ItemRack\\ItemRackIcon"
 		if currentSetName and currentSetName ~= _G.CUSTOM and ItemRackUser and ItemRackUser.Sets and ItemRackUser.Sets[currentSetName] then
 			solidTexture = ItemRackUser.Sets[currentSetName].icon or solidTexture
 		end
-
-		if icon.ClearAllPoints then icon:ClearAllPoints() end
-		if icon.SetPoint then icon:SetPoint("TOPLEFT", button, "TOPLEFT", 7, -6) end
-		if icon.SetSize then icon:SetSize(17, 17) end
-		if icon.UpdateCoord then
-			icon:UpdateCoord()
-		else
-			if icon.SetTexCoord then icon:SetTexCoord(0.05, 0.95, 0.05, 0.95) end
-		end
-		if icon.SetTexture then icon:SetTexture(solidTexture) end
-		if icon.Show then icon:Show() end
+		icon:SetTexture(solidTexture)
+		icon:Show()
 	end
 end
 
@@ -3739,8 +3768,15 @@ end
 -- this is more precise than SameID (which only compares base itemID) but tolerant of item string format changes (Classic 10 fields vs TBC 14 fields)
 function ItemRack.SameItemFields(id1,id2)
 	if not id1 or not id2 or id1==0 or id2==0 then return false end
-	local f1 = tostring(id1):match(ItemRack.iSPatternItemFieldsFromIR) or tostring(id1)
-	local f2 = tostring(id2):match(ItemRack.iSPatternItemFieldsFromIR) or tostring(id2)
+	if id1 == id2 then return true end
+	local s1 = type(id1) == "string" and id1 or tostring(id1)
+	local s2 = type(id2) == "string" and id2 or tostring(id2)
+	if s1 == s2 then return true end
+	local b1 = s1:match("^(%-?%d+)")
+	local b2 = s2:match("^(%-?%d+)")
+	if b1 and b2 and b1 ~= b2 then return false end
+	local f1 = s1:match(ItemRack.iSPatternItemFieldsFromIR) or s1
+	local f2 = s2:match(ItemRack.iSPatternItemFieldsFromIR) or s2
 	if f1 == f2 then return true end
 	return ItemRack.NormalizeItemFields(f1) == ItemRack.NormalizeItemFields(f2)
 end
@@ -4153,11 +4189,18 @@ function ItemRack.ClearLockList() -- this function is called very frequently, su
 	end
 end
 
+-- A slot is empty only when the client reports no item ID. GetContainerItemLink returns nil
+-- for an occupied slot whose item data has not loaded yet, which made occupied bank slots look free.
+function ItemRack.BagSlotIsEmpty(bag,slot)
+	if GetContainerItemID and GetContainerItemID(bag,slot) then return false end
+	return not GetContainerItemLink(bag,slot)
+end
+
 function ItemRack.FindSpace()
 	for i=4,0,-1 do
 		if ItemRack.ValidBag(i) then
 			for j=1,GetContainerNumSlots(i) do
-				if not GetContainerItemLink(i,j) and not ItemRack.LockList[i][j] then
+				if ItemRack.BagSlotIsEmpty(i,j) and not ItemRack.LockList[i][j] then
 					ItemRack.LockList[i][j] = 1
 					return i,j
 				end
@@ -4168,14 +4211,28 @@ end
 
 function ItemRack.FindBankSpace()
 	if not ItemRack.BankOpen then return end
-	for _,i in pairs(ItemRack.BankSlots) do
+	local function ScanBag(i)
 		if ItemRack.ValidBag(i) then
 			for j=1,GetContainerNumSlots(i) do
-				if not GetContainerItemLink(i,j) and not ItemRack.LockList[i][j] then
+				if ItemRack.BagSlotIsEmpty(i,j) and not ItemRack.LockList[i][j] then
 					ItemRack.LockList[i][j] = 1
 					return i,j
 				end
 			end
+		end
+	end
+	-- Bank bags are tried before the main bank container (-1). On Forever (1.60.1) the main
+	-- container refused a Fishing Pole that bank bag 6 accepted.
+	for _,i in ipairs(ItemRack.BankSlots) do
+		if i ~= -1 then
+			local b,j = ScanBag(i)
+			if b then return b,j end
+		end
+	end
+	for _,i in ipairs(ItemRack.BankSlots) do
+		if i == -1 then
+			local b,j = ScanBag(i)
+			if b then return b,j end
 		end
 	end
 end
@@ -4293,9 +4350,24 @@ function ItemRack.PlayerCanWear(invslot,bag,slot,diagnostic)
 end
 
 function ItemRack.IsSoulbound(bag,slot)
+	if C_Container and type(C_Container.GetContainerItemInfo) == "function" then
+		local ok, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
+		if ok and type(info) == "table" and info.isBound == true then
+			return 1
+		end
+	else
+		local getInfo = GetContainerItemInfo or _G.GetContainerItemInfo
+		if type(getInfo) == "function" then
+			local ok, _, _, _, _, _, _, _, _, _, _, isBound = pcall(getInfo, bag, slot)
+			if ok and isBound == true then
+				return 1
+			end
+		end
+	end
 	ItemRackTooltip:SetBagItem(bag,slot)
 	for i=2,5 do
-		local text = _G["ItemRackTooltipTextLeft"..i]:GetText()
+		local line = _G["ItemRackTooltipTextLeft"..i]
+		local text = line and line:GetText()
 		if text==ITEM_SOULBOUND or text==ITEM_BIND_QUEST or text==ITEM_CONJURED then
 			return 1
 		end
@@ -4465,16 +4537,19 @@ function ItemRack.StopTimer(name)
 end
 
 function ItemRack.OnUpdate(self,elapsed)
-	local timerPool
-	for _,name in ipairs(ItemRack.Timers) do
-		timerPool = ItemRack.TimerPool[name]
-		timerPool.elapsed = timerPool.elapsed - elapsed
-		if timerPool.elapsed < 0 then
-			timerPool.func(elapsed)
-			if timerPool.rep then
-				timerPool.elapsed = timerPool.delay
-			else
-				ItemRack.StopTimer(name)
+	local timerPool, name
+	for i = #(ItemRack.Timers), 1, -1 do
+		name = ItemRack.Timers[i]
+		timerPool = name and ItemRack.TimerPool[name]
+		if timerPool then
+			timerPool.elapsed = timerPool.elapsed - elapsed
+			if timerPool.elapsed < 0 then
+				if timerPool.rep then
+					timerPool.elapsed = timerPool.delay
+				else
+					ItemRack.StopTimer(name)
+				end
+				timerPool.func(elapsed)
 			end
 		end
 	end
@@ -4852,7 +4927,8 @@ function ItemRack.RecordBreakoutEvent(stage,viewKey,slot,reason,details)
 			menuCount=items and #(items) or 0,
 			frameShown=frame and ItemRack.MenuDiagnosticCall(frame.IsShown, frame) or false,
 			frameVisible=frame and ItemRack.MenuDiagnosticCall(frame.IsVisible, frame) or false,
-			mouseFocus=ItemRack.GetTopMouseFocusNames and ItemRack.GetTopMouseFocusNames(3) or {},
+			mouseFocus=((ItemRack.DebugAll or (ItemRack.DebugTags and ItemRack.DebugTags.Breakouts))
+				and ItemRack.GetTopMouseFocusNames and ItemRack.GetTopMouseFocusNames(3)) or {},
 		}
 		state.gateEvents[#state.gateEvents+1] = record
 		if #state.gateEvents>32 then table.remove(state.gateEvents,1) end
@@ -5121,7 +5197,8 @@ function ItemRack.GetMenuDiagnosticReport(fullDump)
 			containerNamespaced=C_Container and GetContainerNumSlots==C_Container.GetContainerNumSlots or false,
 			nativeCandidates=type(GetInventoryItemsForSlot)=="function",
 		},
-		snapshots=snapshots,latest=state.latest,recent=state.recent,
+		snapshots=snapshots,snapshotRefresh=ItemRack.SnapshotRefreshStats,
+		latest=state.latest,recent=state.recent,
 		gateEvents=gateEvents,lastBreakoutProbe=state.lastBreakoutProbe,
 		loadedAddons=addons,
 		tooltipAnchorTrace=ItemRack.GetTooltipAnchorTraceReport and ItemRack.GetTooltipAnchorTraceReport(fullDump),
@@ -5282,12 +5359,395 @@ function ItemRack.DiscoverEquipmentMenuItems(id,menuInclude,diagnostic)
 	end
 end
 
+ItemRack.SnapshotSkipReasons = {
+	combat_entry_refresh = true,
+	combat_exit_refresh = true,
+	inventory_refresh = true,
+}
+ItemRack.SnapshotMaxAge = 600
+ItemRack.SnapshotRefreshStats = {
+	refreshed = 0,
+	skipped = 0,
+	lastReason = nil,
+	lastSkippedReason = nil,
+	lastDurationMs = 0,
+}
+
+function ItemRack.MenuSnapshotInputs()
+	local getNumSlots = GetContainerNumSlots or (C_Container and C_Container.GetContainerNumSlots) or _G.GetContainerNumSlots
+	local hideTradables = ItemRackSettings and ItemRackSettings.HideTradables or nil
+	local allowHidden = ItemRackSettings and ItemRackSettings.AllowHidden or nil
+	local checkBound = hideTradables ~= nil and hideTradables ~= "OFF"
+	local cInfo = checkBound and C_Container and type(C_Container.GetContainerItemInfo) == "function"
+		and C_Container.GetContainerItemInfo or nil
+	local legacyInfo = checkBound and not cInfo and (GetContainerItemInfo or _G.GetContainerItemInfo) or nil
+
+	local hidden = {}
+	local hiddenCount = 0
+	for k, v in pairs((ItemRackUser and ItemRackUser.Hidden) or {}) do
+		if v then
+			hidden[k] = v
+			hiddenCount = hiddenCount + 1
+		end
+	end
+
+	local worn = {}
+	for slot = 0, 19 do
+		worn[slot] = ItemRack.GetID(slot)
+	end
+
+	local bagSlots = {}
+	local bags = {}
+	local bagBound = checkBound and {} or nil
+	for b = 0, 4 do
+		local count = (type(getNumSlots) == "function" and getNumSlots(b)) or 0
+		bagSlots[b] = count
+		local row = {}
+		bags[b] = row
+		local boundRow = bagBound and {} or nil
+		if bagBound then bagBound[b] = boundRow end
+		for j = 1, count do
+			local id = ItemRack.GetID(b, j)
+			row[j] = id
+			if boundRow and id ~= 0 then
+				if cInfo then
+					local ok, info = pcall(cInfo, b, j)
+					boundRow[j] = (ok and type(info) == "table" and info.isBound == true) and true or false
+				elseif type(legacyInfo) == "function" then
+					local ok, _, _, _, _, _, _, _, _, _, _, isBound = pcall(legacyInfo, b, j)
+					boundRow[j] = (ok and isBound == true) and true or false
+				else
+					boundRow[j] = false
+				end
+			end
+		end
+	end
+
+	local now = GetTime and select(2, pcall(GetTime))
+	return {
+		capturedAt = type(now) == "number" and now or nil,
+		bankOpen = ItemRack.BankOpen and true or false,
+		allowEmpty = ItemRackSettings and ItemRackSettings.AllowEmpty or nil,
+		allowHidden = allowHidden,
+		hideTradables = hideTradables,
+		altDown = (allowHidden == "ON" and IsAltKeyDown and select(2, pcall(IsAltKeyDown))) and true or false,
+		canWearOffHand = ItemRack.CanWearOneHandOffHand and true or false,
+		level = (UnitLevel and select(2, pcall(UnitLevel, "player"))) or 0,
+		skillLines = (GetNumSkillLines and select(2, pcall(GetNumSkillLines))) or 0,
+		hidden = hidden,
+		hiddenCount = hiddenCount,
+		worn = worn,
+		bagSlots = bagSlots,
+		bags = bags,
+		bagBound = bagBound,
+	}
+end
+
+function ItemRack.SameMenuSnapshotInputs(prev, curr)
+	if type(prev) ~= "table" or type(curr) ~= "table" then return false end
+	if prev.bankOpen ~= curr.bankOpen
+	or prev.allowEmpty ~= curr.allowEmpty
+	or prev.allowHidden ~= curr.allowHidden
+	or prev.hideTradables ~= curr.hideTradables
+	or prev.altDown ~= curr.altDown
+	or prev.canWearOffHand ~= curr.canWearOffHand
+	or prev.level ~= curr.level
+	or prev.skillLines ~= curr.skillLines
+	or prev.hiddenCount ~= curr.hiddenCount then
+		return false
+	end
+	for k, v in pairs(curr.hidden) do
+		if prev.hidden[k] ~= v then return false end
+	end
+	for slot = 0, 19 do
+		if prev.worn[slot] ~= curr.worn[slot] then return false end
+	end
+	local checkBound = curr.bagBound ~= nil
+	if (prev.bagBound ~= nil) ~= checkBound then return false end
+	for b = 0, 4 do
+		local count = curr.bagSlots[b] or 0
+		if (prev.bagSlots[b] or 0) ~= count then return false end
+		local prevRow = prev.bags[b]
+		local currRow = curr.bags[b]
+		if not prevRow or not currRow then return false end
+		for j = 1, count do
+			if prevRow[j] ~= currRow[j] then return false end
+		end
+		if checkBound then
+			local prevBound = prev.bagBound[b]
+			local currBound = curr.bagBound[b]
+			if not prevBound or not currBound then return false end
+			for j = 1, count do
+				if prevBound[j] ~= currBound[j] then return false end
+			end
+		end
+	end
+	return true
+end
+
+function ItemRack.RefreshMenuSnapshotsBatch(slotsToRefresh, reason, precomputedInputs)
+	local orderedSlots = {}
+	for id in pairs(slotsToRefresh) do
+		orderedSlots[#orderedSlots + 1] = id
+	end
+	if #orderedSlots == 0 then return true end
+	table.sort(orderedSlots)
+
+	local getNumSlots = GetContainerNumSlots or (C_Container and C_Container.GetContainerNumSlots) or _G.GetContainerNumSlots
+	local getItemID = GetContainerItemID or (C_Container and C_Container.GetContainerItemID) or _G.GetContainerItemID
+	local allowHiddenOff = (ItemRackSettings.AllowHidden == "OFF")
+	local altDown = (not allowHiddenOff and IsAltKeyDown and IsAltKeyDown()) and true or false
+	local hideTradablesActive = (ItemRackSettings.HideTradables ~= "OFF")
+
+	local function isAllowedByHidden(itemID)
+		return allowHiddenOff or altDown or not ItemRack.IsHidden(itemID)
+	end
+
+	local wornBySlot = {}
+	local function getWorn(slot)
+		local cached = wornBySlot[slot]
+		if cached == nil then
+			if precomputedInputs and precomputedInputs.worn and precomputedInputs.worn[slot] ~= nil then
+				cached = precomputedInputs.worn[slot]
+			else
+				cached = ItemRack.GetID(slot)
+			end
+			wornBySlot[slot] = cached
+		end
+		return cached
+	end
+
+	local menusBags, menusInc = {}, {}
+	local diagsBags, diagsInc = {}, {}
+	for _, id in ipairs(orderedSlots) do
+		diagsBags[id] = ItemRack.BeginMenuDiagnostic and ItemRack.BeginMenuDiagnostic(id, false, reason or "snapshot_refresh")
+		diagsInc[id] = ItemRack.BeginMenuDiagnostic and ItemRack.BeginMenuDiagnostic(id, true, reason or "snapshot_refresh")
+		menusBags[id] = {}
+		local inc = {}
+		menusInc[id] = inc
+		local wornID = getWorn(id)
+		if wornID ~= 0 and isAllowedByHidden(wornID) then
+			inc[#inc + 1] = wornID
+		end
+		local slotInfo = ItemRack.SlotInfo[id]
+		if slotInfo and slotInfo.other then
+			local otherID = getWorn(slotInfo.other)
+			if otherID ~= 0 and isAllowedByHidden(otherID) then
+				inc[#inc + 1] = otherID
+			end
+		end
+	end
+
+	local function applyBaseCandidateDiag(d, bag, pos, diagItemVal, unresolvedNum, isEmptySlot, providerUnavailable, diagEquipVal, itemID, isMissingMeta, isNonEquip)
+		if not d then return end
+		d.visited = d.visited + 1
+		d.bag, d.position = bag, pos
+		d.tooltipLine, d.tooltipText, d.tooltipRed = nil, nil, nil
+		if diagItemVal == 0 then
+			d.missingIDs = d.missingIDs + 1
+			if unresolvedNum then
+				ItemRack.MenuDiagnosticReject(d, "unresolvedLinks", unresolvedNum)
+			elseif isEmptySlot then
+				d.emptyBagSlots = d.emptyBagSlots + 1
+			elseif providerUnavailable then
+				d.idProviderUnavailable = d.idProviderUnavailable + 1
+			end
+		end
+		d.equipType = diagEquipVal
+		d.stage = "slot_match"
+		if isMissingMeta then
+			ItemRack.MenuDiagnosticReject(d, "missingMetadata", itemID)
+		elseif isNonEquip then
+			d.nonEquipment = d.nonEquipment + 1
+		end
+	end
+
+	local function applyMatchedCandidate(id, menu, d, itemID, slotCanWear, wearProbe, slotWearReason, isSoulbound, hiddenOK)
+		if d then
+			d.stage = "wearability"
+			d.tooltipLine = wearProbe.tooltipLine
+			d.tooltipText = wearProbe.tooltipText
+			d.tooltipRed = wearProbe.tooltipRed
+			d.wearReason = slotWearReason
+		end
+		if not slotCanWear then
+			ItemRack.MenuDiagnosticReject(d, "wearRejected", itemID, slotWearReason)
+			return
+		end
+		if d then d.stage = "soulbound_filter" end
+		if hideTradablesActive and not isSoulbound then
+			ItemRack.MenuDiagnosticReject(d, "soulboundRejected", itemID)
+			return
+		end
+		if id == 0 then
+			for k = 1, #menu do
+				if menu[k] == itemID then
+					if d then d.duplicates = d.duplicates + 1 end
+					return
+				end
+			end
+		end
+		if d then d.stage = "hidden_filter" end
+		if hiddenOK then
+			menu[#menu + 1] = itemID
+			if d then d.accepted = d.accepted + 1 end
+		else
+			ItemRack.MenuDiagnosticReject(d, "hiddenRejected", itemID)
+		end
+	end
+
+	local matchedSlots = {}
+	local function scanContainer(bag, usePrecomputed)
+		for _, id in ipairs(orderedSlots) do
+			local db, di = diagsBags[id], diagsInc[id]
+			if db then db.stage = "bag_slots"; db.bag = bag end
+			if di then di.stage = "bag_slots"; di.bag = bag end
+		end
+		local slots
+		if usePrecomputed and precomputedInputs and precomputedInputs.bagSlots and precomputedInputs.bagSlots[bag] ~= nil then
+			slots = precomputedInputs.bagSlots[bag]
+		else
+			slots = getNumSlots(bag)
+		end
+		local diagSlotsVal = ItemRack.MenuDiagnosticValue(slots)
+		for _, id in ipairs(orderedSlots) do
+			local db, di = diagsBags[id], diagsInc[id]
+			if db then db.bagSlots[bag] = diagSlotsVal end
+			if di then di.bagSlots[bag] = diagSlotsVal end
+		end
+		local preBagRow = usePrecomputed and precomputedInputs and precomputedInputs.bags and precomputedInputs.bags[bag] or nil
+		for pos = 1, (slots or 0) do
+			for _, id in ipairs(orderedSlots) do
+				local db, di = diagsBags[id], diagsInc[id]
+				if db then db.bag, db.position = bag, pos; db.stage = "item_link" end
+				if di then di.bag, di.position = bag, pos; di.stage = "item_link" end
+			end
+			local itemID
+			if preBagRow and preBagRow[pos] ~= nil then
+				itemID = preBagRow[pos]
+			else
+				itemID = ItemRack.GetID(bag, pos)
+			end
+			local diagItemVal = ItemRack.MenuDiagnosticValue(itemID)
+			local unresolvedNum, isEmptySlot, providerUnavailable = nil, false, false
+			if diagItemVal == 0 then
+				local numericID = ItemRack.MenuDiagnosticCall(getItemID, bag, pos)
+				if type(numericID) == "number" and numericID > 0 then
+					unresolvedNum = numericID
+				elseif numericID == "<nil>" or numericID == 0 then
+					isEmptySlot = true
+				else
+					providerUnavailable = true
+				end
+			end
+			for _, id in ipairs(orderedSlots) do
+				local db, di = diagsBags[id], diagsInc[id]
+				if db then db.stage = "item_metadata" end
+				if di then di.stage = "item_metadata" end
+			end
+			local _, _, equipSlot = ItemRack.GetInfoByID(itemID)
+			local diagEquipVal = ItemRack.MenuDiagnosticValue(equipSlot)
+			local isMissingMeta = (diagItemVal ~= 0 and diagEquipVal == "<nil>")
+			local isNonEquip = (diagEquipVal == "")
+
+			local matchCount = 0
+			for _, id in ipairs(orderedSlots) do
+				local db, di = diagsBags[id], diagsInc[id]
+				applyBaseCandidateDiag(db, bag, pos, diagItemVal, unresolvedNum, isEmptySlot, providerUnavailable, diagEquipVal, itemID, isMissingMeta, isNonEquip)
+				applyBaseCandidateDiag(di, bag, pos, diagItemVal, unresolvedNum, isEmptySlot, providerUnavailable, diagEquipVal, itemID, isMissingMeta, isNonEquip)
+				local slotInfo = ItemRack.SlotInfo[id]
+				if slotInfo and slotInfo[equipSlot] then
+					matchCount = matchCount + 1
+					matchedSlots[matchCount] = id
+				else
+					if db then db.slotMismatch = db.slotMismatch + 1 end
+					if di then di.slotMismatch = di.slotMismatch + 1 end
+				end
+			end
+
+			if matchCount > 0 then
+				local probeSlot = matchedSlots[1]
+				if matchCount > 1 then
+					for m = 1, matchCount do
+						if matchedSlots[m] ~= 17 then
+							probeSlot = matchedSlots[m]
+							break
+						end
+					end
+				end
+				local wearProbe = { stage = "wearability" }
+				local baseCanWear = ItemRack.PlayerCanWear(probeSlot, bag, pos, wearProbe)
+				local isSoulbound = nil
+				if baseCanWear and hideTradablesActive then
+					isSoulbound = ItemRack.IsSoulbound(bag, pos)
+				end
+				local hiddenOK = baseCanWear and isAllowedByHidden(itemID) or false
+				for m = 1, matchCount do
+					local id = matchedSlots[m]
+					local slotCanWear = baseCanWear
+					local slotWearReason = wearProbe.wearReason
+					if slotCanWear and id == 17 and probeSlot ~= 17
+					and (equipSlot == "INVTYPE_WEAPON" or equipSlot == "INVTYPE_WEAPONOFFHAND")
+					and not ItemRack.CanWearOneHandOffHand then
+						slotCanWear = nil
+						slotWearReason = "offhand_capability"
+					end
+					applyMatchedCandidate(id, menusBags[id], diagsBags[id], itemID, slotCanWear, wearProbe, slotWearReason, isSoulbound, hiddenOK)
+					applyMatchedCandidate(id, menusInc[id], diagsInc[id], itemID, slotCanWear, wearProbe, slotWearReason, isSoulbound, hiddenOK)
+				end
+			end
+		end
+	end
+
+	for b = 0, 4 do
+		scanContainer(b, true)
+	end
+	if ItemRack.BankOpen then
+		for _, b in pairs(ItemRack.BankSlots or {}) do
+			scanContainer(b, false)
+		end
+	elseif ItemRackSettings.AllowEmpty == "ON" then
+		for _, id in ipairs(orderedSlots) do
+			if getWorn(id) ~= 0 then
+				table.insert(menusBags[id], 0)
+				table.insert(menusInc[id], 0)
+			end
+		end
+	end
+
+	local allStored = true
+	for _, id in ipairs(orderedSlots) do
+		ItemRack.Menu = menusBags[id]
+		if not ItemRack.StoreMenuSnapshot(id, false, diagsBags[id]) then
+			allStored = false
+		end
+		if diagsBags[id] and ItemRack.FinishMenuDiagnostic then
+			ItemRack.FinishMenuDiagnostic(diagsBags[id])
+		end
+		ItemRack.Menu = menusInc[id]
+		if not ItemRack.StoreMenuSnapshot(id, true, diagsInc[id]) then
+			allStored = false
+		end
+		if diagsInc[id] and ItemRack.FinishMenuDiagnostic then
+			ItemRack.FinishMenuDiagnostic(diagsInc[id])
+		end
+	end
+	return allStored
+end
+
 function ItemRack.RefreshQuickAccessMenuSnapshots(onlySlot,reason)
 	if not ItemRack.IsForever() or InCombatLockdown() then return false end
+	local started = debugprofilestop and debugprofilestop()
+	local stats = ItemRack.SnapshotRefreshStats
+	if not stats then
+		stats = { refreshed = 0, skipped = 0, lastReason = nil, lastSkippedReason = nil, lastDurationMs = 0 }
+		ItemRack.SnapshotRefreshStats = stats
+	end
 	local activeMenu = ItemRack.Menu
 	local slotsToRefresh = {}
 	if onlySlot then
 		slotsToRefresh[onlySlot] = true
+		ItemRack.SnapshotInputsState = nil
 	else
 		for id in pairs(ItemRackUser.Buttons or {}) do
 			if id<20 then
@@ -5301,19 +5761,70 @@ function ItemRack.RefreshQuickAccessMenuSnapshots(onlySlot,reason)
 		end
 	end
 
+	local inputsOk, currentInputs = false, nil
+	if not onlySlot and ItemRack.MenuSnapshotInputs and ItemRack.SameMenuSnapshotInputs then
+		inputsOk, currentInputs = pcall(ItemRack.MenuSnapshotInputs)
+		if inputsOk and currentInputs and not ItemRack.BankOpen and ItemRack.SnapshotInputsState and reason then
+			local skipReasons = ItemRack.SnapshotSkipReasons
+			local reasonEligible = skipReasons and skipReasons[reason]
+				or reason == "combat_entry_refresh"
+				or reason == "combat_exit_refresh"
+				or reason == "inventory_refresh"
+			local maxAge = ItemRack.SnapshotMaxAge or 600
+			local ageFresh = true
+			if currentInputs.capturedAt and ItemRack.SnapshotInputsState.capturedAt then
+				ageFresh = (currentInputs.capturedAt - ItemRack.SnapshotInputsState.capturedAt) < maxAge
+			end
+			if reasonEligible and ageFresh then
+				local snapshots = ItemRack.MenuSnapshots
+				local allHaveSnapshots = snapshots ~= nil
+				if allHaveSnapshots then
+					for id in pairs(slotsToRefresh) do
+						if type(snapshots[ItemRack.GetMenuSnapshotKey(id, false)]) ~= "table"
+						or type(snapshots[ItemRack.GetMenuSnapshotKey(id, true)]) ~= "table" then
+							allHaveSnapshots = false
+							break
+						end
+					end
+				end
+				if allHaveSnapshots and ItemRack.SameMenuSnapshotInputs(ItemRack.SnapshotInputsState, currentInputs) then
+					stats.skipped = (stats.skipped or 0) + 1
+					stats.lastSkippedReason = reason
+					stats.lastDurationMs = started and math.max((debugprofilestop() - started), 0) or 0
+					return true
+				end
+			end
+		end
+	end
+
+	local allStored = true
 	local ok, err = pcall(function()
-		for id in pairs(slotsToRefresh) do
-			for _, includeWorn in ipairs({false, true}) do
-				local diagnostic = ItemRack.BeginMenuDiagnostic and ItemRack.BeginMenuDiagnostic(id,includeWorn,reason or "snapshot_refresh")
-				ItemRack.Menu = {}
-				ItemRack.DiscoverEquipmentMenuItems(id,includeWorn,diagnostic)
-				ItemRack.StoreMenuSnapshot(id,includeWorn,diagnostic)
-				if diagnostic then ItemRack.FinishMenuDiagnostic(diagnostic) end
+		if ItemRack.RefreshMenuSnapshotsBatch then
+			allStored = ItemRack.RefreshMenuSnapshotsBatch(slotsToRefresh, reason, inputsOk and currentInputs or nil)
+		else
+			for id in pairs(slotsToRefresh) do
+				for _, includeWorn in ipairs({false, true}) do
+					local diagnostic = ItemRack.BeginMenuDiagnostic and ItemRack.BeginMenuDiagnostic(id,includeWorn,reason or "snapshot_refresh")
+					ItemRack.Menu = {}
+					ItemRack.DiscoverEquipmentMenuItems(id,includeWorn,diagnostic)
+					if not ItemRack.StoreMenuSnapshot(id,includeWorn,diagnostic) then
+						allStored = false
+					end
+					if diagnostic then ItemRack.FinishMenuDiagnostic(diagnostic) end
+				end
 			end
 		end
 	end)
 	ItemRack.Menu = activeMenu
 	if not ok then error(err, 0) end
+	stats.refreshed = (stats.refreshed or 0) + 1
+	stats.lastReason = reason or "snapshot_refresh"
+	stats.lastDurationMs = started and math.max((debugprofilestop() - started), 0) or 0
+	if not onlySlot and not ItemRack.BankOpen and inputsOk and currentInputs and allStored ~= false then
+		ItemRack.SnapshotInputsState = currentInputs
+	elseif not allStored then
+		ItemRack.SnapshotInputsState = nil
+	end
 	return true
 end
 
@@ -5390,8 +5901,8 @@ function ItemRack.BuildMenu(id,menuInclude,masqueGroup,viewKey)
 				if not string.match(i,"^~") then --do not list internal sets, prefixed with ~
 					ItemRack.AddToMenu(i)
 				end
-				table.sort(targetItems)
 			end
+			table.sort(targetItems)
 		end
 		if showButtonMenu then
 			table.insert(targetItems,"MENU")
@@ -5607,12 +6118,20 @@ function ItemRack.BuildMenu(id,menuInclude,masqueGroup,viewKey)
 				ItemRack.SetRuneIconOverlay(_G[prefix..i],runeItemID,_G[prefix..i.."Icon"],16,"BOTTOMLEFT")
 			end
 			if ItemRack.RecordBreakoutEvent then
-				local diag = ItemRack.CollectMenuFrameDiagnostics and ItemRack.CollectMenuFrameDiagnostics(menuFrame, id, targetItems, menuDockedTo, prefix)
 				local issue = "rendered"
-				if diag then
-					if diag.visible == false then issue = "rendered_parent_hidden"
-					elseif type(diag.effectiveAlpha) == "number" and diag.effectiveAlpha <= 0 then issue = "rendered_zero_alpha"
-					elseif diag.offscreen == true then issue = "rendered_offscreen" end
+				if (ItemRack.DebugAll or (ItemRack.DebugTags and ItemRack.DebugTags.Breakouts))
+				and ItemRack.CollectMenuFrameDiagnostics then
+					local diag = ItemRack.CollectMenuFrameDiagnostics(menuFrame, id, targetItems, menuDockedTo, prefix)
+					if diag then
+						if diag.visible == false then issue = "rendered_parent_hidden"
+						elseif type(diag.effectiveAlpha) == "number" and diag.effectiveAlpha <= 0 then issue = "rendered_zero_alpha"
+						elseif diag.offscreen == true then issue = "rendered_offscreen" end
+					end
+				else
+					local vis = menuFrame.IsVisible and select(2, pcall(menuFrame.IsVisible, menuFrame))
+					local alpha = menuFrame.GetEffectiveAlpha and select(2, pcall(menuFrame.GetEffectiveAlpha, menuFrame))
+					if vis == false then issue = "rendered_parent_hidden"
+					elseif type(alpha) == "number" and alpha <= 0 then issue = "rendered_zero_alpha" end
 				end
 				ItemRack.RecordBreakoutEvent("render", isPinned and "pinned" or "hover", id, issue,
 					"rows="..tostring(#(targetItems)))
@@ -6662,6 +7181,8 @@ function ItemRack.newUseAction(slot,cursor,self)
 end
 
 function ItemRack.newUseItemByName(name)
+	if type(name) ~= "string" or name == "" then return end
+	if IsEquippedItem and not IsEquippedItem(name) then return end
 	for i=0,19 do
 		if name==GetItemInfo(GetInventoryItemLink("player",i) or 0) then
 			if ItemRack.SpecialItems then ItemRack.SpecialItems.TraceHook("UseItemByName",i) end
@@ -6738,11 +7259,13 @@ function ItemRack.AddToCombatQueue(slot,id,isAutoQueue,setOwner)
 		ItemRack.AutoQueueOwner[slot] = queueOwner
 		ItemRack.AutoQueueList[slot] = queueList
 		-- Debug: trace who is adding to CombatQueue
-		local itemName = id and id ~= 0 and (ItemRack.GetInfoByID(id) or tostring(id)) or "empty"
-		ItemRack.Debug("CombatQueue", "AddToCombatQueue slot="..tostring(slot).." item="..tostring(itemName).." auto="..tostring(isAutoQueue).." owner="..tostring(queueOwner or "global"))
-		local stack = debugstack and debugstack(2,4,0)
-		if stack then
-			ItemRack.Debug("CombatQueue", "stack: "..stack)
+		if ItemRack.DebugAll or (ItemRack.DebugTags and ItemRack.DebugTags.CombatQueue) then
+			local itemName = id and id ~= 0 and (ItemRack.GetInfoByID(id) or tostring(id)) or "empty"
+			ItemRack.Debug("CombatQueue", "AddToCombatQueue slot="..tostring(slot).." item="..tostring(itemName).." auto="..tostring(isAutoQueue).." owner="..tostring(queueOwner or "global"))
+			local stack = debugstack and debugstack(2,4,0)
+			if stack then
+				ItemRack.Debug("CombatQueue", "stack: "..stack)
+			end
 		end
 		ItemRack.UpdateCombatQueue()
 	end
@@ -6849,10 +7372,10 @@ function ItemRack.OnModifierStateChanged(self, event, ...)
 						ItemRack.OnEnterButton(focus)
 					elseif string.match(fname, "^Character.*Slot$") and PaperDollItemSlotButton_OnEnter then
 						PaperDollItemSlotButton_OnEnter(focus)
-					elseif ItemRack.RecordBreakoutEvent then
+					elseif (ItemRack.DebugAll or (ItemRack.DebugTags and ItemRack.DebugTags.Breakouts)) and ItemRack.RecordBreakoutEvent then
 						ItemRack.RecordBreakoutEvent("modifier_gate", "hover", nil, "shift_focus_not_button", fname)
 					end
-				elseif ItemRack.RecordBreakoutEvent then
+				elseif (ItemRack.DebugAll or (ItemRack.DebugTags and ItemRack.DebugTags.Breakouts)) and ItemRack.RecordBreakoutEvent then
 					ItemRack.RecordBreakoutEvent("modifier_gate", "hover", nil, "shift_no_named_focus")
 				end
 			end
@@ -7942,14 +8465,24 @@ end
 --[[ Non-LoD options support ]]
 
 function ItemRack.ToggleOptions(self,tab)
+	local timing = ItemRack.OptionsOpenTiming or {}
+	ItemRack.OptionsOpenTiming = timing
 	if not ItemRackOptFrame then
+		-- Diagnostic only: first-open cost of the load-on-demand options addon.
+		local loadStart = debugprofilestop and debugprofilestop()
 		EnableAddOn("ItemRackOptions") -- it's LoD, and required. Enable if disabled
 		LoadAddOn("ItemRackOptions")
+		if loadStart and debugprofilestop then timing.loadMs = debugprofilestop() - loadStart end
 	end
 	if ItemRackOptFrame:IsVisible() then
 		ItemRackOptFrame:Hide()
 	else
+		local showStart = debugprofilestop and debugprofilestop()
 		ItemRackOptFrame:Show()
+		if showStart and debugprofilestop then
+			timing.lastShowMs = debugprofilestop() - showStart
+			timing.opens = (timing.opens or 0) + 1
+		end
 		if tab then
 			ItemRackOpt.TabOnClick(self,tab)
 		end
@@ -8775,6 +9308,12 @@ function ItemRack.SlashHandler(arg1)
 			end
 			
 			dumpText = dumpText .. "\n\n=== BUTTON INPUT DIAGNOSTICS ===\n" .. ItemRackLogFrame.Serialize(ItemRack.ButtonInputDiagnostics or {})
+			-- Always included, without a debug tag: the raw client error behind the
+			-- last failed equipment transaction, the last Alt+click slot toggles,
+			-- and the options window's first-open cost.
+			dumpText = dumpText .. "\n\n=== LAST TRANSACTION FAILURE ===\n" .. ItemRackLogFrame.Serialize(ItemRack.LastTransactionFailure or {})
+			dumpText = dumpText .. "\n\n=== CHARACTER SLOT ALT-CLICK TOGGLES (last 10) ===\n" .. ItemRackLogFrame.Serialize(ItemRack.SlotToggleLog or {})
+			dumpText = dumpText .. "\n\n=== OPTIONS OPEN TIMING ===\n" .. ItemRackLogFrame.Serialize(ItemRack.OptionsOpenTiming or {})
 			dumpText = dumpText .. "\n\n=== ENABLED ADDONS ===\n"
 			local getNumAddOns = (C_AddOns and C_AddOns.GetNumAddOns) or _G.GetNumAddOns
 			local getAddOnInfo = (C_AddOns and C_AddOns.GetAddOnInfo) or _G.GetAddOnInfo
@@ -9057,17 +9596,22 @@ function ItemRack.PutBankedSet(setname)
 	for _,i in pairs(ItemRackUser.Sets[setname].equip) do
 		if i~=0 then
 			freeBag,freeSlot = ItemRack.FindBankSpace()
+			ItemRack.Debug("Equip","PutBankedSet set",setname,"item",i,"target",freeBag,freeSlot,"bankOpen",ItemRack.BankOpen)
 			if freeBag then
 				inv,bag,slot = ItemRack.FindItem(i)
+				ItemRack.Debug("Equip","PutBankedSet found inv",inv,"bag",bag,"slot",slot)
 				if inv then
 					PickupInventoryItem(inv)
 				elseif bag then
 					PickupContainerItem(bag,slot)
 				end
+				ItemRack.Debug("Equip","PutBankedSet cursor after pickup",GetCursorInfo())
 				if CursorHasItem() then
 					PickupContainerItem(freeBag,freeSlot)
+					ItemRack.Debug("Equip","PutBankedSet after drop cursor",GetCursorInfo(),"target link",GetContainerItemLink(freeBag,freeSlot))
 				end
 			else
+				ItemRack.Debug("Equip","PutBankedSet no bank space for item",i)
 				ItemRack.Print("Not enough room in bank to store all items from '"..setname.."'.")
 				return
 			end
@@ -9130,6 +9674,38 @@ local function QueueFieldProxy(field,setname)
 	local targetSet = ItemRackUser.EnablePerSetQueues == "ON" and targetSetName
 		and ItemRackUser.Sets[targetSetName]
 	if not targetSet then return ItemRackUser[field] end
+	if setname == nil then
+		local cache = ItemRack.QueueProxyCache
+		if not cache then
+			cache = setmetatable({}, { __mode = "k" })
+			ItemRack.QueueProxyCache = cache
+		end
+		local proxies = cache[targetSet]
+		if not proxies then
+			proxies = {
+				Queues = setmetatable({}, {
+					__index = function(_,slot)
+						return ItemRack.GetQueueContext(slot,nil).list
+					end,
+					__newindex = function(_,slot,value)
+						targetSet.Queues = targetSet.Queues or {}
+						targetSet.Queues[slot] = value
+					end,
+				}),
+				QueuesEnabled = setmetatable({}, {
+					__index = function(_,slot)
+						return ItemRack.GetQueueContext(slot,nil).enabled
+					end,
+					__newindex = function(_,slot,value)
+						targetSet.QueuesEnabled = targetSet.QueuesEnabled or {}
+						targetSet.QueuesEnabled[slot] = value
+					end,
+				}),
+			}
+			cache[targetSet] = proxies
+		end
+		return proxies[field]
+	end
 	return setmetatable({}, {
 		__index = function(_,slot)
 			local context = ItemRack.GetQueueContext(slot,setname)

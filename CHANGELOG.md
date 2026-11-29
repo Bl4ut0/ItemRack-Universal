@@ -3,7 +3,32 @@
 All notable changes to the TBC Anniversary port of ItemRack will be documented in this file.
 
 ## [Development]
+- **Forever bank contents and transfers**: On Forever the bank uses character bank tabs, with tab 6 as the main bank. ItemRack now scans tabs 6-14 on Forever instead of the Classic bank containers, so set transfers, bank pulls and bank deposits use the real bank contents.
 
+- **Set transfer to bank**: Right-click set transfers now place items in bank bags before the main bank container. On Forever the main container refused the item while a bank bag accepted it, which caused "That item doesn't go in that container".
+
+- **Right-click set transfer to bank**: Fixed "That item doesn't go in that container" when a set's items were moved into the bank. ItemRack treated a bank or bag slot as empty when its item data had not loaded yet, so it aimed the transfer at an occupied slot. Empty slots are now detected from the item ID.
+
+- **Diagnostics for set-to-bank transfers (no behaviour change)**: `/itemrack dump` now records each step of a right-click set transfer to the bank: the target bank slot, the item found, the cursor state after the pickup, and the result of the drop.
+
+
+
+## [4.60-beta4] - 2026-11-29
+- **Minimap icon fits smaller buttons (EllesmereUI)**: The minimap icon no longer hardcodes LibDBIcon's 17px icon at (7, -6). When the split set icon is shown, ItemRack records the icon's geometry as it was before the split and restores it exactly when the icon goes back to solid, so buttons shrunk by EllesmereUI no longer spill past their edges. The split halves are laid out inside that same box. The circular mask override on the split icon is removed.
+
+## [4.60-beta3] - 2026-11-28
+- **Diagnostics for open reports (no behaviour change)**: `/itemrack dump` now always includes the raw client error behind the last failed equipment transaction (`LAST TRANSACTION FAILURE`, with failing bag/slot and seconds since submit, including `settlement_timeout` for ammunition), the last ten Alt+click character-slot toggles and what each did (`CHARACTER SLOT ALT-CLICK TOGGLES`), and the options window's first-open load/show cost plus item-cache refreshes while it was open (`OPTIONS OPEN TIMING`).
+
+## [4.60-beta2] - 2026-11-28
+- **Darkspear Islands in PVP zones**: Added Darkspear Islands to the bundled PVP event zone list. Existing installs receive it once through a targeted migration that preserves custom PVP zones and does not reset other events; a zone removed later stays removed.
+- **Bind on Equip set-swap alert**: When a set swap fails, ItemRack now names any Bind on Equip items in that set that are still unbound in your bags. Blizzard's equip confirmation can block these items and ItemRack cannot accept that prompt, so equip each once manually. Soulbound, plain and absent items are not named.
+
+## [4.60-beta1] - 2026-11-26
+### Performance & Bug Fixes
+- **Forever combat-boundary menu snapshot spikes (#42)**: Replaced redundant per-slot/per-mode bag walks in `RefreshQuickAccessMenuSnapshots` with a single-pass batch scanner (`RefreshMenuSnapshotsBatch`) that visits each bag slot once across all tracked quick-access and weapon/trinket slots and evaluates `PlayerCanWear` / `IsSoulbound` at most once per matching bag item. Added `MenuSnapshotInputs` / `SameMenuSnapshotInputs` skip guards for `combat_entry_refresh`, `combat_exit_refresh`, and `inventory_refresh` when bags, worn gear, hidden items, bound flags, player level/skills, dual-wield state, and filter settings are unchanged (with 10-minute max-age refresh and `StoreMenuSnapshot` combat-preservation invalidation). Excluded `ItemRackTooltip` from ItemRack's own set-tooltip post-calls and added a `GetContainerItemInfo` `isBound` fast path in `IsSoulbound` before falling back to tooltip scanning for conjured/quest items.
+- **Idle `OnUpdate` elimination and timer-pool safety**: Moved steady-state 1.0s `CooldownUpdate` and 0.5s `CheckForMountedEvents` polling onto `C_Timer.NewTicker` (and gated `CheckForMountedEvents` so it only runs when an `Anymount` or canonical `Swimming` event is enabled), allowing `ItemRackFrame` to stay hidden at idle instead of running `OnUpdate` every frame. Fixed `SpecChangeTimer` being registered as a repeating 0.5s timer instead of a one-shot timer, and updated `ItemRack.OnUpdate` to iterate backwards and stop one-shot timers before invoking callbacks so simultaneous expirations are never skipped and self-rearming timers remain active.
+- **Raid unit-event scoping and Script-trigger compilation cache**: Scoped `UNIT_SPELLCAST_*`, `UNIT_INVENTORY_CHANGED`, and `UNIT_AURA` registrations to `"player"` via `RegisterUnitEvent` (retaining global `UNIT_AURA` on `ItemRackEventProcessingFrame` only when an approved `UNIT_AURA` `Script` event is enabled), added a fast early return for non-player `UNIT_AURA` events, and cached compiled `loadstring` chunks in `ProcessScriptTriggers` and canonical swimming-script matches in `MatchCanonicalSwimmingScript`.
+- **Tooltip, queue, lock-probe, and debug allocation reductions**: Early-returned before `GetID` / `GetIRString` in tooltip hooks when `ShowSetInTooltip` is off, added a fast base-ID prefix check in `SameItemFields` before `NormalizeItemFields`, skipped `AnythingLocked` 5-bag scans in `PeriodicQueueCheck` when AutoQueue is disabled or has no enabled slots, reused a single `ItemLocation` (`C_Item.DoesItemExist` + `C_Item.IsLocked`) in `AnythingLocked` when available, cached per-set `QueueFieldProxy` tables, gated off-by-default `Cooldown` / `Equip` / `CombatQueue` / `Breakouts` / `SpecialItems` string formatting and focus probes, moved `BuildMenu`'s set `table.sort` outside the `pairs(ItemRackUser.Sets)` loop, guarded `newUseItemByName` with `IsEquippedItem`, and coalesced `BAG_UPDATE` Queue-page refreshes in `ItemRackOptions`.
 
 ## [4.59] - 2026-11-24
 ### Bug Fixes & Improvements

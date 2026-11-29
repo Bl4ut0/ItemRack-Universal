@@ -726,9 +726,11 @@ function ItemRack.EquipSet(setname, disableSound, isSecureKeybind)
 		return
 	end
 
-	local swapStr = ""
-	for k,v in pairs(swap) do swapStr = swapStr .. k..":"..v.." " end
-	ItemRack.Debug("Equip", "EquipSet swap list generated:", swapStr)
+	if ItemRack.DebugAll or (ItemRack.DebugTags and ItemRack.DebugTags.Equip) then
+		local swapStr = ""
+		for k,v in pairs(swap) do swapStr = swapStr .. k..":"..v.." " end
+		ItemRack.Debug("Equip", "EquipSet swap list generated:", swapStr)
+	end
 
 	-- Ordinary Lua transactions cannot perform protected pickups during combat,
 	-- even for weapons. Secure hotkeys equip permitted weapons through their macro
@@ -889,6 +891,27 @@ function ItemRack.AnythingLocked()
 			return 1
 		end
 	end
+	local canProbeLoc = C_Item and type(C_Item.IsLocked) == "function"
+		and type(C_Item.DoesItemExist) == "function"
+		and ItemLocation and type(ItemLocation.CreateEmpty) == "function"
+	if canProbeLoc then
+		local loc = ItemRack.BagLockProbeLocation
+		if not loc then
+			loc = ItemLocation:CreateEmpty()
+			ItemRack.BagLockProbeLocation = loc
+		end
+		if type(loc.SetBagAndSlot) == "function" then
+			for i=0,4 do
+				for j=1,GetContainerNumSlots(i) do
+					loc:SetBagAndSlot(i,j)
+					if C_Item.DoesItemExist(loc) and C_Item.IsLocked(loc) then
+						return 1
+					end
+				end
+			end
+			return
+		end
+	end
 	for i=0,4 do
 		for j=1,GetContainerNumSlots(i) do
 			if select(3,GetContainerItemInfo(i,j)) then
@@ -973,6 +996,41 @@ function ItemRack.LockChangedDuringSetSwap()
 	end
 end
 
+-- Bind-on-Equip bag items raise Blizzard's equip confirmation. ItemRack cannot
+-- accept that prompt, so a set containing one can fail with no explanation.
+function ItemRack.IsBindOnEquipBagItem(bag,slot)
+	local ok, result = pcall(function()
+		if ItemRack.IsSoulbound(bag,slot) then return false end
+		ItemRackTooltip:SetBagItem(bag,slot)
+		for i=2,5 do
+			local line = _G["ItemRackTooltipTextLeft"..i]
+			local text = line and line:GetText()
+			if text == ITEM_BIND_ON_EQUIP then return true end
+		end
+		return false
+	end)
+	return ok and result == true
+end
+
+-- Returns readable names of set items currently in bags that are Bind on Equip.
+function ItemRack.GetBindOnEquipSetItems(setname)
+	local names = {}
+	local set = ItemRackUser and ItemRackUser.Sets and ItemRackUser.Sets[setname]
+	if not set or type(set.equip) ~= "table" then return names end
+	for _, id in pairs(set.equip) do
+		if id and id ~= 0 and id ~= "0" and id ~= "" then
+			local bag, slot = ItemRack.FindItemInBags(id)
+			if bag and ItemRack.IsBindOnEquipBagItem(bag,slot) then
+				local baseID = tonumber(string.match(tostring(id),"^(%d+)"))
+				local name = baseID and GetItemInfo and GetItemInfo(baseID) or tostring(id)
+				names[#names+1] = name
+			end
+		end
+	end
+	table.sort(names)
+	return names
+end
+
 function ItemRack.FailSetSwap(setname, reason, abortCode)
 	local isEventFramePlan = ItemRack.EventFramePlans and ItemRack.EventFramePlans[setname]
 	if ItemRack.SetSwapTimeout then
@@ -1006,6 +1064,11 @@ function ItemRack.FailSetSwap(setname, reason, abortCode)
 	ItemRack.Debug("Equip", "Set swap failed:", setname or "nil", reason or "unknown")
 	if not isEventFramePlan then
 		ItemRack.Print("Set swap failed for \""..tostring(setname).."\" ("..tostring(reason or "unknown").."). Previous gear was restored when possible.")
+		-- Diagnostic hint only: it must never prevent the failure restoration below.
+		local hintOK, boeItems = pcall(ItemRack.GetBindOnEquipSetItems, setname)
+		if hintOK and type(boeItems) == "table" and #boeItems > 0 then
+			ItemRack.Print("Bind on Equip items in this set may raise Blizzard's equip confirmation, which ItemRack cannot accept: "..table.concat(boeItems,", ")..". Equip each once manually, then retry.")
+		end
 	end
 	if ItemRack.UpdateCurrentSet then
 		C_Timer.After(0,ItemRack.UpdateCurrentSet)
@@ -1472,9 +1535,15 @@ function ItemRack.IsSetEquipped(setname,exact,physicalOnly)
 			end
 		end
 
+		local emptyQueueContext = ItemRack.EmptyQueueContext
+		if not emptyQueueContext then
+			emptyQueueContext = { owner=false, list=nil, enabled=false }
+			ItemRack.EmptyQueueContext = emptyQueueContext
+		end
 		local anyChecked = false
 		for i in pairs(checkSlots) do
-			local queueContext = ItemRack.GetQueueContext(i,setname)
+			local queueContext = (not physicalOnly and ItemRackUser.EnableQueues == "ON")
+				and ItemRack.GetQueueContext(i,setname) or emptyQueueContext
 			local slotQueue = queueContext.list
 			-- Queue substitution belongs to active-set policy checks. Inferring a
 			-- different worn set must be based on its explicit saved equipment.
@@ -1548,7 +1617,9 @@ function ItemRack.IsSetEquipped(setname,exact,physicalOnly)
 			end
 
 			if not match then
-				ItemRack.Debug("Equip", "IsSetEquipped mismatch: set="..tostring(setname).." slot="..tostring(i).." expected="..tostring(set[i]).." equipped="..tostring(id).." queues="..tostring(ItemRackUser.EnableQueues))
+				if ItemRack.DebugAll or (ItemRack.DebugTags and ItemRack.DebugTags.Equip) then
+					ItemRack.Debug("Equip", "IsSetEquipped mismatch: set="..tostring(setname).." slot="..tostring(i).." expected="..tostring(set[i]).." equipped="..tostring(id).." queues="..tostring(ItemRackUser.EnableQueues))
+				end
 				return false
 			end
 		end
@@ -1677,12 +1748,14 @@ function ItemRack.UnequipSet(setname, disableSound)
 		end
 
 		if shouldRestore then
-			local dbgStr = ""
-			for k,v in pairs(ItemRackUser.Sets["~Unequip"].equip) do
-				dbgStr = dbgStr .. tostring(k)..":"..tostring(v).." "
+			if ItemRack.DebugAll or (ItemRack.DebugTags and ItemRack.DebugTags.Equip) then
+				local dbgStr = ""
+				for k,v in pairs(ItemRackUser.Sets["~Unequip"].equip) do
+					dbgStr = dbgStr .. tostring(k)..":"..tostring(v).." "
+				end
+				ItemRack.Debug("Equip", "DIAGNOSTIC - ~Unequip contains:", (dbgStr == "" and "EMPTY" or dbgStr))
+				ItemRack.Debug("Equip", "Equipping ~Unequip to restore items.")
 			end
-			ItemRack.Debug("Equip", "DIAGNOSTIC - ~Unequip contains:", (dbgStr == "" and "EMPTY" or dbgStr))
-			ItemRack.Debug("Equip", "Equipping ~Unequip to restore items.")
 			ItemRack.EquipSet("~Unequip", disableSound)
 		else
 			ItemRack.Debug("Equip", "shouldRestore is FALSE (CurrentSet doesn't match and not buried). Wiping .old data for setname:", setname)

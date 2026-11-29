@@ -320,3 +320,41 @@ ItemRack.ScriptEventEquip = origPush
 
 print(string.format("[EVENT INTEGRATION LUA] %d production Push/Pop checks passed.",checks))
 `, 'event-integration');
+
+// Reported-by CurseForge (Darkspear Islands PvP zone request, 4.60-beta2).
+// Existing users keep their PVP zone table, so the bundled zone is added once
+// by a targeted migration instead of through the EventsVersion default reset.
+// The migration must not re-add a zone the user removed afterward.
+{
+  const eventsSource = fs.readFileSync('ItemRack/ItemRackEvents.lua', 'utf8');
+  const pvpBlock = eventsSource.slice(eventsSource.indexOf('["PVP"] = {'), eventsSource.indexOf('["City"] = {'));
+  if (!/\["Darkspear Islands"\] = 1/.test(pvpBlock)) {
+    throw new Error('darkspear-pvp-zone: bundled PVP default must include Darkspear Islands');
+  }
+  const migrationSource = eventsSource.slice(
+    eventsSource.indexOf('ItemRack.DefaultZoneAdditions = {'),
+    eventsSource.indexOf('function ItemRack.CopyDefaultEvent')
+  );
+  runLua(String.raw`
+ItemRackSettings = { EventsVersion = 20 }
+ItemRackEvents = {
+  PVP = { Type = "Zone", Unequip = 1, Zones = { ["Alterac Valley"] = 1, ["Eye of the Storm"] = 1 } },
+  Other = { Type = "Zone", Zones = { ["Dalaran"] = 1 } },
+}
+ItemRack = {}
+${migrationSource}
+ItemRack.MigrateDefaultZoneAdditions()
+assert(ItemRackEvents.PVP.Zones["Darkspear Islands"] == 1, 'darkspear-pvp-zone: existing PVP events must gain the zone')
+assert(ItemRackEvents.PVP.Zones["Alterac Valley"] == 1 and ItemRackEvents.Other.Zones.Dalaran == 1,
+  'darkspear-pvp-zone: migration must preserve the user custom zones and other events')
+ItemRackEvents.PVP.Zones["Darkspear Islands"] = nil
+ItemRack.MigrateDefaultZoneAdditions()
+assert(ItemRackEvents.PVP.Zones["Darkspear Islands"] == nil,
+  'darkspear-pvp-zone: a zone the user removed must not be re-added on later loads')
+ItemRackEvents = {}
+ItemRack.MigrateDefaultZoneAdditions()
+assert(ItemRackSettings.DefaultZoneAdditionsApplied["PVP:Darkspear Islands"] == 1,
+  'darkspear-pvp-zone: absent events must not error')
+print('[DARKSPEAR ZONE LUA] Default inclusion, one-time migration, preserved custom zones and removal persistence passed.')
+`, 'darkspear-pvp-zone');
+}

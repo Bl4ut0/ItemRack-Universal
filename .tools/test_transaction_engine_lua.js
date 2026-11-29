@@ -1,5 +1,5 @@
 const fs = require('fs');
-const { runLua } = require('./lib/lua_harness');
+const { extractFunction, runLua } = require('./lib/lua_harness');
 
 const transactionSource = fs.readFileSync('ItemRack/ItemRackTransaction.lua', 'utf8');
 const equipSource = fs.readFileSync('ItemRack/ItemRackEquip.lua', 'utf8');
@@ -528,3 +528,85 @@ assert(cursor == nil, "cursor must remain clear")
 
 console.log('[TRANSACTION ENGINE LUA] 35 production-Lua assertions passed.');
 
+
+// Reported by CurseForge user yzbelta: a set containing an unbound Bind on Equip
+// item failed with api_error and no explanation. The failure path must name
+// the Bind on Equip items, and must ignore soulbound and absent items.
+{
+  const equipSource = 'ItemRack/ItemRackEquip.lua';
+  runLua(String.raw`
+ITEM_BIND_ON_EQUIP = "Binds when equipped"
+ITEM_SOULBOUND = "Soulbound"
+local bagTexts = {}
+local bagBound = {}
+ItemRackTooltip = { SetBagItem = function(self,bag,slot) self.current = bag..":"..slot end }
+_G = _G or {}
+ItemRackTooltipTextLeft2 = { GetText = function() return bagTexts[ItemRackTooltip.current] end }
+ItemRackTooltipTextLeft3 = { GetText = function() return nil end }
+ItemRackTooltipTextLeft4 = { GetText = function() return nil end }
+ItemRackTooltipTextLeft5 = { GetText = function() return nil end }
+ItemRack = {
+  IsSoulbound = function(bag,slot) return bagBound[bag..":"..slot] and 1 or nil end,
+  FindItemInBags = function(id)
+    local positions = { ["111"]={0,1}, ["222"]={0,2}, ["333"]={0,3} }
+    local base = tostring(id):match("^(%d+)")
+    local p = positions[base]
+    if p then return p[1], p[2] end
+    return nil, nil
+  end,
+}
+GetItemInfo = function(id) return "Item "..tostring(id) end
+ItemRackUser = { Sets = {} }
+
+${extractFunction(equipSource, 'ItemRack.IsBindOnEquipBagItem')}
+${extractFunction(equipSource, 'ItemRack.GetBindOnEquipSetItems')}
+
+bagTexts["0:1"] = ITEM_BIND_ON_EQUIP   -- unbound BoE: must be reported
+bagTexts["0:2"] = ITEM_BIND_ON_EQUIP   -- soulbound: must not be reported
+bagBound["0:2"] = true
+bagTexts["0:3"] = "Plain"              -- unbound non-BoE: must not be reported
+
+ItemRackUser.Sets.Mixed = { equip = { [13]="111", [14]="222", [15]="333", [16]=0 } }
+ItemRackUser.Sets.Clean = { equip = { [13]="333" } }
+local boe = ItemRack.GetBindOnEquipSetItems("Mixed")
+assert(#boe == 1 and boe[1] == "Item 111",
+  'boe-set-swap-alert: only unbound Bind on Equip items may be named')
+assert(#ItemRack.GetBindOnEquipSetItems("Clean") == 0,
+  'boe-set-swap-alert: sets without Bind on Equip items must print nothing extra')
+assert(#ItemRack.GetBindOnEquipSetItems("Missing") == 0,
+  'boe-set-swap-alert: unknown sets must be safe')
+print('[BIND ON EQUIP ALERT LUA] Unbound Bind on Equip items are named; soulbound, plain and absent items are ignored.')
+`, 'boe-set-swap-alert');
+}
+
+// Diagnostic guard: a client pickup error must survive into the last-failure
+// record (for /itemrack dump) instead of collapsing into the generic api_error.
+runCase(
+  'client pickup error text is retained for dump diagnostics',
+  `${common}
+local bags = { [0] = { [1] = 9001 } }
+local inventory = { [13] = 8001 }
+cursor = nil
+function ItemRack.GetID(bag, slot)
+  if slot then return bags[bag] and bags[bag][slot] or 0 end
+  return inventory[bag] or 0
+end
+function CursorHasItem() return cursor ~= nil end
+function PickupContainerItem(bag, slot) error("Invalid item location (test pickup)") end
+function PickupInventoryItem(slot) error("Invalid item location (test pickup)") end
+`,
+  String.raw`
+local result, request = ItemRack.StartEquipmentTransaction({
+  origin = "manual_popup",
+  steps = { ItemRack.NewEquipmentMove(0, 1, 13, nil) },
+})
+RunTimers()
+local failure = ItemRack.LastTransactionFailure
+assert(failure ~= nil, "a failed submission must record a last-failure entry")
+assert(failure.reason == "api_error", "the generic reason must remain api_error")
+assert(string.find(failure.submitError or "", "Invalid item location", 1, true),
+  "the raw client error text must be retained for the dump")
+assert(failure.from and failure.from.bag == 0 and failure.from.slot == 1,
+  "the failing source location must be recorded")
+`
+);

@@ -915,6 +915,7 @@ function PickupInventoryItem(slot)
   local held=cursor; cursor=inventory[slot]; inventory[slot]=held
 end
 ${identityFunctions}
+${extractFunction('ItemRack/ItemRack.lua', 'ItemRack.BagSlotIsEmpty')}
 ${extractFunction('ItemRack/ItemRack.lua', 'ItemRack.FindSpace')}
 ${fs.readFileSync('ItemRack/ItemRackQueuePolicy.lua', 'utf8')}
 `, `${equipSource}

@@ -297,6 +297,26 @@ local function SubmitCurrentStep(request)
 end
 
 local function BeginRollback(request, reason)
+	-- Diagnostic record for /itemrack dump. Keeps the raw client error text that
+	-- otherwise collapses into the generic reason, plus the failing step's locations.
+	local failed = request.steps and request.steps[request.stepIndex]
+	local function locationText(location)
+		if not location then return nil end
+		return { bag = location.bag, slot = location.slot }
+	end
+	ItemRack.LastTransactionFailure = {
+		requestId = request.id,
+		origin = request.origin,
+		reason = reason,
+		stepIndex = request.stepIndex,
+		stepCount = request.steps and #request.steps or 0,
+		submitError = failed and failed.submitError or nil,
+		from = failed and locationText(failed.from) or nil,
+		to = failed and locationText(failed.to) or nil,
+		secondsSinceSubmit = failed and failed.submittedAt and (GetTime() - failed.submittedAt) or nil,
+		recordedAt = date and date("%H:%M:%S") or nil,
+	}
+	ItemRack.Debug("API", "Transaction failure", request.id, reason, failed and tostring(failed.submitError) or "")
 	local rollback = {}
 	for index = #request.steps, 1, -1 do
 		local original = request.steps[index]
