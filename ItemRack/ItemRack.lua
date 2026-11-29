@@ -9547,6 +9547,20 @@ function ItemRack.SlashHandler(arg1)
 		else
 			ItemRack.Print("Usage: /itemrack hold <slot 0-19> [itemID]")
 		end
+	elseif arg1 and string.match(arg1, "^pause%s*") then
+		local slotStr = string.match(arg1, "^pause%s+(%d+)$")
+		if slotStr and ItemRack.PauseQueue then
+			ItemRack.PauseQueue(tonumber(slotStr))
+		else
+			ItemRack.Print("Usage: /itemrack pause <slot 0-19>")
+		end
+	elseif arg1 and string.match(arg1, "^resume%s*") then
+		local slotStr = string.match(arg1, "^resume%s+(%d+)$")
+		if slotStr and ItemRack.ResumeQueue then
+			ItemRack.ResumeQueue(tonumber(slotStr))
+		else
+			ItemRack.Print("Usage: /itemrack resume <slot 0-19>")
+		end
 	elseif arg1 and string.match(arg1, "^unhold%s*") then
 		local slotStr = string.match(arg1, "^unhold%s+(%d+)$")
 		if slotStr and ItemRack.ClearHoldSlot then
@@ -9561,6 +9575,8 @@ function ItemRack.SlashHandler(arg1)
 		ItemRack.Print("/itemrack toggle set name[, second set] : toggles set 'set name'.")
 		ItemRack.Print("/itemrack hold <slot 0-19> [itemID] : sets manual queue hold for a slot.")
 		ItemRack.Print("/itemrack unhold <slot 0-19> : clears manual queue hold for a slot.")
+		ItemRack.Print("/itemrack pause <slot 0-19> : pauses AutoQueue for a slot; set swaps keep its hold (this session).")
+		ItemRack.Print("/itemrack resume <slot 0-19> : resumes a paused slot.")
 		ItemRack.Print("/itemrack reset : resets buttons and their settings.")
 		ItemRack.Print("/itemrack reset everything : wipes ItemRack to default.")
 		ItemRack.Print("/itemrack lock/unlock : locks/unlocks the buttons.")

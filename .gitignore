@@ -55,3 +55,4 @@ OmniCC_Config/
 !.tools/install_local.ps1
 node_modules/
 .release-audit/
+!.tools/test_queue_pause_lua.js

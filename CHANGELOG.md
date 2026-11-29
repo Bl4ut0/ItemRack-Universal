@@ -861,3 +861,5 @@ All notable changes to the TBC Anniversary port of ItemRack will be documented i
 - **Icon Layer Strategy**: Implemented `$parentItemRackIcon` to bypass modern Mixin icon-clearing logic.
 - **Yellow Triangle Fix**: Programmatic texture cleanup for the Options menu buttons to remove legacy artifact overlays.
 - **AuraUtil Shim**: Added compatibility for modern aura searching.
+
+- **Queue pause/resume (#40)**: Added /itemrack pause and /itemrack resume for queue slots.
