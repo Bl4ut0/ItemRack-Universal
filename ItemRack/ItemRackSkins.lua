@@ -52,6 +52,17 @@ function Skins.Notify(regionType, region, menu)
 	end
 end
 
+-- Ellesmere's Button fades every region unless keepKeys names a field on the frame, and
+-- ItemRack's icon, count and hotkey are global frames named after the button. Map them to
+-- fields so the icon survives the skin.
+local function SkinButton(S, button)
+	local name = button:GetName() or ""
+	if not button.Icon then button.Icon = _G[name .. "Icon"] or _G[name .. "ItemRackIcon"] end
+	if not button.Count then button.Count = _G[name .. "Count"] end
+	if not button.HotKey then button.HotKey = _G[name .. "HotKey"] end
+	S.Button(button, { "Icon", "Count", "HotKey" })
+end
+
 -- EllesmereUI skins ItemRack only when the user has its third-party skinning on for ItemRack.
 -- The callback runs at login (or at once if registered later), and when it does not run
 -- ItemRack keeps its built-in look.
@@ -60,8 +71,8 @@ if EllesmereUI and EllesmereUI.RegisterSkin then
 		Skins.RegisterListener(function(details)
 			if details.regionType == "MenuFrame" then
 				S.Panel(details.region)
-			elseif details.regionType == "MenuButton" then
-				S.Button(details.region)
+			elseif details.regionType == "MenuButton" or details.regionType == "QuickButton" then
+				SkinButton(S, details.region)
 			end
 		end, { name = "EllesmereUI", replacesBackdrop = true })
 	end)

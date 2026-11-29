@@ -128,6 +128,7 @@ function ItemRack.InitButtons()
 				HotKey = _G[name.."HotKey"],
 			})
 		end
+		if ItemRack.Skins then ItemRack.Skins.Notify("QuickButton", button, "bar") end
 	end
 
 	ItemRack.CreateTimer("ButtonsDocking",ItemRack.ButtonsDocking,.2,1) -- (repeat) on while buttons docking

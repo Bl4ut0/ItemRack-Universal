@@ -1,4 +1,6 @@
 __ Development __
+- EllesmereUI skinning now covers quick-access bar buttons too, and keeps breakout and quick-access icons visible.
+
 - Skinning API: theme addons can now style ItemRack menus through ItemRack.Skins.RegisterListener (see docs/SKINNING_API.md). ItemRack also registers with EllesmereUI skinning when it is enabled.
 
 - Minimap icon: no longer forces LibDBIcon's default 17px icon position. The split set icon restores the icon's original geometry when it returns to a solid icon, so buttons shrunk by EllesmereUI no longer spill past their edges.
