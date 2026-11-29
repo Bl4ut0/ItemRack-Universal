@@ -1,4 +1,6 @@
 __ Development __
+
+__ New in 4.60-beta3 - By Bl4ut0 __
 - Diagnostics: /itemrack dump now includes the raw client error for the last failed equipment transaction, the last ten Alt+click slot toggles and their result, and the options window's first-open timing. No behaviour change.
 
 __ New in 4.60-beta2 - By Bl4ut0 __
