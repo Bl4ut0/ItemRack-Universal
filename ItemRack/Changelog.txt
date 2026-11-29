@@ -1,4 +1,6 @@
 __ Development __
+- Queue pause (#40): /itemrack pause <slot> keeps a slot's hold through set swaps from macros until /itemrack resume <slot>. Lasts for the session.
+
 - Forever bank: ItemRack now uses the bank tabs (tab 6 is the main bank) instead of the Classic bank containers, so bank transfers use the real contents.
 
 - Set transfer to bank: items go into bank bags before the main bank container, which refused them on Forever.
