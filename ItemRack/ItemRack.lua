@@ -3185,6 +3185,29 @@ function ItemRack.SetButton20Visual(currentSetName, hybridSetName)
 	end
 end
 
+-- Captures the minimap icon's geometry as it stands before ItemRack first splits it.
+-- Whatever LibDBIcon or another addon (e.g. EllesmereUI) set is kept and restored exactly.
+function ItemRack.CaptureIconGeometry(icon)
+	local geo = { points = {}, tc = { icon:GetTexCoord() } }
+	for i = 1, icon:GetNumPoints() do
+		geo.points[i] = { icon:GetPoint(i) }
+	end
+	geo.width, geo.height = icon:GetSize()
+	return geo
+end
+
+-- Returns the left, top, width and height of the icon box inside the button.
+-- Uses the captured TOPLEFT offset when present, otherwise centres the icon.
+function ItemRack.GetIconBox(button, geo)
+	for _, p in ipairs(geo.points) do
+		if p[1] == "TOPLEFT" and p[2] == button then
+			return p[4] or 0, p[5] or 0, geo.width, geo.height
+		end
+	end
+	local bw, bh = button:GetWidth() or 0, button:GetHeight() or 0
+	return (bw - geo.width) / 2, -(bh - geo.height) / 2, geo.width, geo.height
+end
+
 function ItemRack.SetMinimapButtonVisual(currentSetName, hybridSetName)
 	local button = _G["LibDBIcon10_ItemRack"]
 	if not button then return end
@@ -3203,101 +3226,82 @@ function ItemRack.SetMinimapButtonVisual(currentSetName, hybridSetName)
 		local set1Icon = ItemRackUser.Sets[currentSetName].icon or customTexture
 		local set2Icon = isCustomSplit and customTexture or (ItemRackUser.Sets[hybridSetName].icon or customTexture)
 
+		-- Record the icon's geometry once, before ItemRack changes it, so a solid icon can restore it.
+		if not button._ItemRackNativeIcon then
+			button._ItemRackNativeIcon = ItemRack.CaptureIconGeometry(icon)
+		end
+		local left, top, boxW, boxH = ItemRack.GetIconBox(button, button._ItemRackNativeIcon)
+		local halfWidth = boxW / 2
+
 		local splitIcon = button.SplitIcon
 		local divider = button.Divider
-
-		if not splitIcon and button.CreateTexture then
+		if not splitIcon then
 			splitIcon = button:CreateTexture(nil, "ARTWORK")
 			button.SplitIcon = splitIcon
 		end
-		if not divider and button.CreateTexture then
+		if not divider then
 			divider = button:CreateTexture(nil, "ARTWORK", nil, 7)
 			button.Divider = divider
 		end
 
-		-- Native LibDBIcon circular inset: 17x17 at TOPLEFT 7, -6
-		local insetX, insetY = 7, -6
-		local iconSize = 17
-		local halfWidth = 8.5
-
 		-- Left half: active queue set
-		if icon.ClearAllPoints then icon:ClearAllPoints() end
-		if icon.SetPoint then icon:SetPoint("TOPLEFT", button, "TOPLEFT", insetX, insetY) end
-		if icon.SetSize then icon:SetSize(halfWidth, iconSize) end
-		if icon.SetTexCoord then icon:SetTexCoord(0.05, 0.5, 0.05, 0.95) end
-		if icon.SetTexture then icon:SetTexture(set1Icon) end
-		if icon.Show then icon:Show() end
+		icon:ClearAllPoints()
+		icon:SetPoint("TOPLEFT", button, "TOPLEFT", left, top)
+		icon:SetSize(halfWidth, boxH)
+		icon:SetTexCoord(0.05, 0.5, 0.05, 0.95)
+		icon:SetTexture(set1Icon)
+		icon:Show()
 
 		-- Right half: detected gear set
-		if splitIcon then
-			if splitIcon.ClearAllPoints then splitIcon:ClearAllPoints() end
-			if splitIcon.SetPoint then splitIcon:SetPoint("TOPLEFT", button, "TOPLEFT", insetX + halfWidth, insetY) end
-			if splitIcon.SetSize then splitIcon:SetSize(halfWidth, iconSize) end
-			if splitIcon.SetTexCoord then splitIcon:SetTexCoord(0.5, 0.95, 0.05, 0.95) end
-			if splitIcon.SetTexture then splitIcon:SetTexture(set2Icon) end
-			if splitIcon.Show then splitIcon:Show() end
-		end
+		splitIcon:ClearAllPoints()
+		splitIcon:SetPoint("TOPLEFT", button, "TOPLEFT", left + halfWidth, top)
+		splitIcon:SetSize(halfWidth, boxH)
+		splitIcon:SetTexCoord(0.5, 0.95, 0.05, 0.95)
+		splitIcon:SetTexture(set2Icon)
+		splitIcon:Show()
 
-		-- Center divider line (1px, within 17px height so it sits under the gold circular tracking border)
-		if divider then
-			if divider.ClearAllPoints then divider:ClearAllPoints() end
-			if divider.SetPoint then
-				divider:SetPoint("TOP", button, "TOPLEFT", insetX + halfWidth, insetY)
-				divider:SetPoint("BOTTOM", button, "TOPLEFT", insetX + halfWidth, insetY - iconSize)
-			end
-			if divider.SetWidth then divider:SetWidth(1) end
-			if divider.SetTexture then divider:SetTexture("Interface\\Buttons\\WHITE8X8") end
-			if divider.SetVertexColor then divider:SetVertexColor(1, 0.82, 0, 0.9) end
-			if divider.Show then divider:Show() end
-		end
+		-- Centre divider line spanning the icon box
+		divider:ClearAllPoints()
+		divider:SetPoint("TOP", button, "TOPLEFT", left + halfWidth, top)
+		divider:SetPoint("BOTTOM", button, "TOPLEFT", left + halfWidth, top - boxH)
+		divider:SetWidth(1)
+		divider:SetTexture("Interface\\Buttons\\WHITE8X8")
+		divider:SetVertexColor(1, 0.82, 0, 0.9)
+		divider:Show()
 
-		-- Prevent LibDBIcon mouse/drag events from resetting half-split texcoords
+		-- LibDBIcon resets texcoords on mouse events; keep the half-split coords while split.
 		if not icon._ItemRackOrigUpdateCoord and icon.UpdateCoord then
 			icon._ItemRackOrigUpdateCoord = icon.UpdateCoord
 		end
 		icon.UpdateCoord = function(self)
-			if self.SetTexCoord then
-				self:SetTexCoord(0.05, 0.5, 0.05, 0.95)
-			end
-		end
-
-		-- Optional engine alpha mask for clients with CreateMaskTexture
-		if button.CreateMaskTexture and not button.CircleMask then
-			local mask = button:CreateMaskTexture()
-			mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-			mask:SetSize(iconSize, iconSize)
-			mask:SetPoint("TOPLEFT", button, "TOPLEFT", insetX, insetY)
-			button.CircleMask = mask
-		end
-		if button.CircleMask then
-			if icon.AddMaskTexture then icon:AddMaskTexture(button.CircleMask) end
-			if splitIcon and splitIcon.AddMaskTexture then splitIcon:AddMaskTexture(button.CircleMask) end
+			self:SetTexCoord(0.05, 0.5, 0.05, 0.95)
 		end
 	else
-		-- Restore solid icon inside native LibDBIcon 17x17 circular inset
-		if button.SplitIcon and button.SplitIcon.Hide then button.SplitIcon:Hide() end
-		if button.Divider and button.Divider.Hide then button.Divider:Hide() end
-
+		-- Leaving split: hide the extra pieces and put back the captured icon geometry.
+		if button.SplitIcon then button.SplitIcon:Hide() end
+		if button.Divider then button.Divider:Hide() end
 		if icon._ItemRackOrigUpdateCoord then
 			icon.UpdateCoord = icon._ItemRackOrigUpdateCoord
 			icon._ItemRackOrigUpdateCoord = nil
+		end
+
+		local geo = button._ItemRackNativeIcon
+		if geo then
+			icon:ClearAllPoints()
+			for _, p in ipairs(geo.points) do
+				icon:SetPoint(p[1], p[2], p[3], p[4], p[5])
+			end
+			icon:SetSize(geo.width, geo.height)
+			icon:SetTexCoord(unpack(geo.tc))
+			button._ItemRackNativeIcon = nil
 		end
 
 		local solidTexture = "Interface\\AddOns\\ItemRack\\ItemRackIcon"
 		if currentSetName and currentSetName ~= _G.CUSTOM and ItemRackUser and ItemRackUser.Sets and ItemRackUser.Sets[currentSetName] then
 			solidTexture = ItemRackUser.Sets[currentSetName].icon or solidTexture
 		end
-
-		if icon.ClearAllPoints then icon:ClearAllPoints() end
-		if icon.SetPoint then icon:SetPoint("TOPLEFT", button, "TOPLEFT", 7, -6) end
-		if icon.SetSize then icon:SetSize(17, 17) end
-		if icon.UpdateCoord then
-			icon:UpdateCoord()
-		else
-			if icon.SetTexCoord then icon:SetTexCoord(0.05, 0.95, 0.05, 0.95) end
-		end
-		if icon.SetTexture then icon:SetTexture(solidTexture) end
-		if icon.Show then icon:Show() end
+		icon:SetTexture(solidTexture)
+		icon:Show()
 	end
 end
 

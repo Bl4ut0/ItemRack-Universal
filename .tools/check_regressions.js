@@ -533,10 +533,12 @@ check(
 check(
   core.includes('function ItemRack.SetMinimapButtonVisual(currentSetName, hybridSetName)') &&
     core.includes('function ItemRack.RestoreMinimapButtonVisual()') &&
-    core.includes('icon:SetSize(halfWidth, iconSize)') &&
-    core.includes('icon:SetPoint("TOPLEFT", button, "TOPLEFT", insetX, insetY)') &&
-    core.includes('icon:SetPoint("TOPLEFT", button, "TOPLEFT", 7, -6)'),
-  'SetMinimapButtonVisual and RestoreMinimapButtonVisual must preserve LibDBIcon native circular inset geometry and coords.'
+    core.includes('function ItemRack.CaptureIconGeometry(icon)') &&
+    core.includes('function ItemRack.GetIconBox(button, geo)') &&
+    core.includes('button._ItemRackNativeIcon = nil') &&
+    !core.includes('icon:SetPoint("TOPLEFT", button, "TOPLEFT", 7, -6)') &&
+    !core.includes('icon:SetSize(17, 17)'),
+  'SetMinimapButtonVisual must restore the captured icon geometry on solid and must not hardcode LibDBIcon 7,-6 / 17px values.'
 );
 
 check(

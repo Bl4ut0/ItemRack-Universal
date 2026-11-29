@@ -1,4 +1,6 @@
 __ Development __
+- Minimap icon: no longer forces LibDBIcon's default 17px icon position. The split set icon restores the icon's original geometry when it returns to a solid icon, so buttons shrunk by EllesmereUI no longer spill past their edges.
+
 
 __ New in 4.60-beta3 - By Bl4ut0 __
 - Diagnostics: /itemrack dump now includes the raw client error for the last failed equipment transaction, the last ten Alt+click slot toggles and their result, and the options window's first-open timing. No behaviour change.

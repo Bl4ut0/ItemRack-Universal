@@ -3,6 +3,8 @@
 All notable changes to the TBC Anniversary port of ItemRack will be documented in this file.
 
 ## [Development]
+- **Minimap icon fits smaller buttons (EllesmereUI)**: The minimap icon no longer hardcodes LibDBIcon's 17px icon at (7, -6). When the split set icon is shown, ItemRack records the icon's geometry as it was before the split and restores it exactly when the icon goes back to solid, so buttons shrunk by EllesmereUI no longer spill past their edges. The split halves are laid out inside that same box. The circular mask override on the split icon is removed.
+
 
 
 ## [4.60-beta3] - 2026-11-28
