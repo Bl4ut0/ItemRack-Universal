@@ -65,10 +65,9 @@ assert(ItemRack.Skins.RegisterListener("not a function") == nil, "non-function l
 
 runLua(String.raw`
 local calls = {}
-local buttonKeep = nil
 local S = {
   Panel = function(f) calls[#calls + 1] = "Panel" end,
-  Button = function(f, keep) calls[#calls + 1] = "Button"; buttonKeep = keep end,
+  Button = function(f) calls[#calls + 1] = "Button" end,
 }
 local registered = nil
 EllesmereUI = { RegisterSkin = function(name, cb) registered = name; cb(S) end }
@@ -78,23 +77,9 @@ ${skinsSource}
 
 assert(registered == "ItemRack", "the EllesmereUI bridge must register under ItemRack")
 assert(ItemRack.Skins.OwnsBackdrop() == true, "the EllesmereUI bridge must take over the backdrop")
-local menuIcon, barIcon = {}, {}
-_G["ItemRackButton3Icon"] = menuIcon
-_G["ItemRackButton3ItemRackIcon"] = barIcon
-local function Btn(name) return { GetName = function() return name end } end
 ItemRack.Skins.Notify("MenuFrame", {}, "menu")
-ItemRack.Skins.Notify("MenuButton", Btn("ItemRackButton3"), "menu")
+ItemRack.Skins.Notify("MenuButton", {}, "menu")
 assert(calls[1] == "Panel" and calls[2] == "Button", "menus must be skinned with Panel and buttons with Button")
-assert(buttonKeep[1] == "Icon" and buttonKeep[2] == "Count" and buttonKeep[3] == "HotKey",
-  "menu buttons must keep their icon, count and hotkey")
-local quick = Btn("ItemRackButton5")
-ItemRack.Skins.Notify("QuickButton", quick, "bar")
-assert(calls[3] == "Button", "quick buttons must be skinned with Button")
-local quickIcon = {}
-_G["ItemRackButton6ItemRackIcon"] = quickIcon
-local quick6 = Btn("ItemRackButton6")
-ItemRack.Skins.Notify("QuickButton", quick6, "bar")
-assert(quick6.Icon == quickIcon, "quick buttons must map their ItemRackIcon so it survives the skin")
 `, 'skin-api-ellesmere');
 
 console.log('test_skin_api_lua: all checks passed');

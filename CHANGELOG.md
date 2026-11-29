@@ -3,8 +3,6 @@
 All notable changes to the TBC Anniversary port of ItemRack will be documented in this file.
 
 ## [Development]
-- **EllesmereUI breakouts and quick-access buttons**: With EllesmereUI skinning enabled for ItemRack, breakout menu buttons and quick-access bar buttons now take Ellesmere's button look while keeping their icons, counts and hotkeys visible.
-
 - **Skinning API for theme addons**: ItemRack now exposes `ItemRack.Skins.RegisterListener(fn, opts)` so theme addons can style its menu frames and buttons, the same way Baganator exposes its skin listeners. Listeners receive existing menus when they register, errors are isolated, and `replacesBackdrop` lets a theme take over the menu backdrop. When EllesmereUI skinning is enabled for ItemRack, ItemRack registers with it. See `docs/SKINNING_API.md`.
 
 - **Minimap icon fits smaller buttons (EllesmereUI)**: The minimap icon no longer hardcodes LibDBIcon's 17px icon at (7, -6). When the split set icon is shown, ItemRack records the icon's geometry as it was before the split and restores it exactly when the icon goes back to solid, so buttons shrunk by EllesmereUI no longer spill past their edges. The split halves are laid out inside that same box. The circular mask override on the split icon is removed.
