@@ -4558,6 +4558,8 @@ end
 
 function ItemRack.ApplyMenuFrameBackdrop(frame,hideBorder)
 	if not frame then return end
+	-- A registered skin listener (ItemRackSkins.lua) paints the backdrop itself.
+	if ItemRack.Skins and ItemRack.Skins.OwnsBackdrop() then return end
 	if BackdropTemplateMixin and type(frame.SetBackdrop) ~= "function" then
 		Mixin(frame, BackdropTemplateMixin)
 	end
@@ -5807,6 +5809,7 @@ function ItemRack.BuildMenu(id,menuInclude,masqueGroup,viewKey)
 	local isPinned = (viewKey == "pinned")
 	local menuFrame = isPinned and ItemRackPinnedMenuFrame or ItemRackMenuFrame
 	if not menuFrame then return end
+	if ItemRack.Skins then ItemRack.Skins.Notify("MenuFrame", menuFrame, isPinned and "pinned" or "menu") end
 	local prefix = isPinned and "ItemRackPinnedMenu" or "ItemRackMenu"
 	if isPinned then
 		if id then
@@ -5972,6 +5975,7 @@ function ItemRack.BuildMenu(id,menuInclude,masqueGroup,viewKey)
 				if button then
 					button:SetPoint("TOPLEFT",menuFrame,menuDock,xpos,ypos)
 					button:SetFrameLevel(menuFrame:GetFrameLevel()+1)
+					if ItemRack.Skins then ItemRack.Skins.Notify("MenuButton", button, isPinned and "pinned" or "menu") end
 
 					if ItemRack.MasqueGroups then
 						for _, group in pairs(ItemRack.MasqueGroups) do
