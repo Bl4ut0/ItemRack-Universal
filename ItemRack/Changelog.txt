@@ -1,4 +1,14 @@
 __ Development __
+- Queue pause (#40): /itemrack pause <slot> keeps a slot's hold through set swaps from macros until /itemrack resume <slot>. Lasts for the session.
+
+- Forever bank: ItemRack now uses the bank tabs (tab 6 is the main bank) instead of the Classic bank containers, so bank transfers use the real contents.
+
+- Set transfer to bank: items go into bank bags before the main bank container, which refused them on Forever.
+
+- Set transfer to bank: fixed "That item doesn't go in that container". Occupied slots whose item data had not loaded were treated as empty.
+
+- Diagnostics: /itemrack dump now records each step of a right-click set transfer to the bank (target slot, item found, cursor state and drop result). No behaviour change.
+
 
 __ New in 4.60-beta4 - By Bl4ut0 __
 - Minimap icon: no longer forces LibDBIcon's default 17px icon position. The split set icon restores the icon's original geometry when it returns to a solid icon, so buttons shrunk by EllesmereUI no longer spill past their edges.

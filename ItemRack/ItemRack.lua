@@ -616,11 +616,19 @@ ItemRack.Menu = {}
 ItemRack.PinnedMenu = {}
 ItemRack.MenuSnapshots = {}
 ItemRack.LockList = {} -- index -2 to 11, flag whether item is tagged already for swap
-if ItemRack.IsClassic() then
-	ItemRack.BankSlots = { -1,5,6,7,8,9,10 }
-elseif ItemRack.IsBCC() or ItemRack.IsWrath() or ItemRack.IsCata() then
-	ItemRack.BankSlots = { -1,5,6,7,8,9,10,11 }
+-- Bank containers to scan. Forever (retail-style character bank tabs; TOC 16001 also
+-- falls in the Classic TOC range, so it is checked first) uses bank tabs 6-14, where tab 6 is
+-- the main bank. Classic/BCC/Wrath/Cata use container -1 plus bank bags.
+function ItemRack.ResolveBankSlots()
+	if ItemRack.IsForever() then
+		return { 6,7,8,9,10,11,12,13,14 }
+	elseif ItemRack.IsClassic() then
+		return { -1,5,6,7,8,9,10 }
+	elseif ItemRack.IsBCC() or ItemRack.IsWrath() or ItemRack.IsCata() then
+		return { -1,5,6,7,8,9,10,11 }
+	end
 end
+ItemRack.BankSlots = ItemRack.ResolveBankSlots()
 ItemRack.KnownItems = {} -- cache of known item locations for fast lookup
 
 ItemRack.SlotInfo = {
@@ -4181,11 +4189,18 @@ function ItemRack.ClearLockList() -- this function is called very frequently, su
 	end
 end
 
+-- A slot is empty only when the client reports no item ID. GetContainerItemLink returns nil
+-- for an occupied slot whose item data has not loaded yet, which made occupied bank slots look free.
+function ItemRack.BagSlotIsEmpty(bag,slot)
+	if GetContainerItemID and GetContainerItemID(bag,slot) then return false end
+	return not GetContainerItemLink(bag,slot)
+end
+
 function ItemRack.FindSpace()
 	for i=4,0,-1 do
 		if ItemRack.ValidBag(i) then
 			for j=1,GetContainerNumSlots(i) do
-				if not GetContainerItemLink(i,j) and not ItemRack.LockList[i][j] then
+				if ItemRack.BagSlotIsEmpty(i,j) and not ItemRack.LockList[i][j] then
 					ItemRack.LockList[i][j] = 1
 					return i,j
 				end
@@ -4196,14 +4211,28 @@ end
 
 function ItemRack.FindBankSpace()
 	if not ItemRack.BankOpen then return end
-	for _,i in pairs(ItemRack.BankSlots) do
+	local function ScanBag(i)
 		if ItemRack.ValidBag(i) then
 			for j=1,GetContainerNumSlots(i) do
-				if not GetContainerItemLink(i,j) and not ItemRack.LockList[i][j] then
+				if ItemRack.BagSlotIsEmpty(i,j) and not ItemRack.LockList[i][j] then
 					ItemRack.LockList[i][j] = 1
 					return i,j
 				end
 			end
+		end
+	end
+	-- Bank bags are tried before the main bank container (-1). On Forever (1.60.1) the main
+	-- container refused a Fishing Pole that bank bag 6 accepted.
+	for _,i in ipairs(ItemRack.BankSlots) do
+		if i ~= -1 then
+			local b,j = ScanBag(i)
+			if b then return b,j end
+		end
+	end
+	for _,i in ipairs(ItemRack.BankSlots) do
+		if i == -1 then
+			local b,j = ScanBag(i)
+			if b then return b,j end
 		end
 	end
 end
@@ -9501,6 +9530,20 @@ function ItemRack.SlashHandler(arg1)
 		else
 			ItemRack.Print("Usage: /itemrack hold <slot 0-19> [itemID]")
 		end
+	elseif arg1 and string.match(arg1, "^pause%s*") then
+		local slotStr = string.match(arg1, "^pause%s+(%d+)$")
+		if slotStr and ItemRack.PauseQueue then
+			ItemRack.PauseQueue(tonumber(slotStr))
+		else
+			ItemRack.Print("Usage: /itemrack pause <slot 0-19>")
+		end
+	elseif arg1 and string.match(arg1, "^resume%s*") then
+		local slotStr = string.match(arg1, "^resume%s+(%d+)$")
+		if slotStr and ItemRack.ResumeQueue then
+			ItemRack.ResumeQueue(tonumber(slotStr))
+		else
+			ItemRack.Print("Usage: /itemrack resume <slot 0-19>")
+		end
 	elseif arg1 and string.match(arg1, "^unhold%s*") then
 		local slotStr = string.match(arg1, "^unhold%s+(%d+)$")
 		if slotStr and ItemRack.ClearHoldSlot then
@@ -9515,6 +9558,8 @@ function ItemRack.SlashHandler(arg1)
 		ItemRack.Print("/itemrack toggle set name[, second set] : toggles set 'set name'.")
 		ItemRack.Print("/itemrack hold <slot 0-19> [itemID] : sets manual queue hold for a slot.")
 		ItemRack.Print("/itemrack unhold <slot 0-19> : clears manual queue hold for a slot.")
+		ItemRack.Print("/itemrack pause <slot 0-19> : pauses AutoQueue for a slot; set swaps keep its hold (this session).")
+		ItemRack.Print("/itemrack resume <slot 0-19> : resumes a paused slot.")
 		ItemRack.Print("/itemrack reset : resets buttons and their settings.")
 		ItemRack.Print("/itemrack reset everything : wipes ItemRack to default.")
 		ItemRack.Print("/itemrack lock/unlock : locks/unlocks the buttons.")
@@ -9567,17 +9612,22 @@ function ItemRack.PutBankedSet(setname)
 	for _,i in pairs(ItemRackUser.Sets[setname].equip) do
 		if i~=0 then
 			freeBag,freeSlot = ItemRack.FindBankSpace()
+			ItemRack.Debug("Equip","PutBankedSet set",setname,"item",i,"target",freeBag,freeSlot,"bankOpen",ItemRack.BankOpen)
 			if freeBag then
 				inv,bag,slot = ItemRack.FindItem(i)
+				ItemRack.Debug("Equip","PutBankedSet found inv",inv,"bag",bag,"slot",slot)
 				if inv then
 					PickupInventoryItem(inv)
 				elseif bag then
 					PickupContainerItem(bag,slot)
 				end
+				ItemRack.Debug("Equip","PutBankedSet cursor after pickup",GetCursorInfo())
 				if CursorHasItem() then
 					PickupContainerItem(freeBag,freeSlot)
+					ItemRack.Debug("Equip","PutBankedSet after drop cursor",GetCursorInfo(),"target link",GetContainerItemLink(freeBag,freeSlot))
 				end
 			else
+				ItemRack.Debug("Equip","PutBankedSet no bank space for item",i)
 				ItemRack.Print("Not enough room in bank to store all items from '"..setname.."'.")
 				return
 			end

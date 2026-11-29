@@ -3,6 +3,16 @@
 All notable changes to the TBC Anniversary port of ItemRack will be documented in this file.
 
 ## [Development]
+- **Macro pause for queues (#40)**: `/itemrack pause <slot>` pauses AutoQueue for a slot. A set swap from a macro keeps that slot's manual hold and choice, and AutoQueue leaves it alone until `/itemrack resume <slot>`. The pause lasts for the session.
+
+- **Forever bank contents and transfers**: On Forever the bank uses character bank tabs, with tab 6 as the main bank. ItemRack now scans tabs 6-14 on Forever instead of the Classic bank containers, so set transfers, bank pulls and bank deposits use the real bank contents.
+
+- **Set transfer to bank**: Right-click set transfers now place items in bank bags before the main bank container. On Forever the main container refused the item while a bank bag accepted it, which caused "That item doesn't go in that container".
+
+- **Right-click set transfer to bank**: Fixed "That item doesn't go in that container" when a set's items were moved into the bank. ItemRack treated a bank or bag slot as empty when its item data had not loaded yet, so it aimed the transfer at an occupied slot. Empty slots are now detected from the item ID.
+
+- **Diagnostics for set-to-bank transfers (no behaviour change)**: `/itemrack dump` now records each step of a right-click set transfer to the bank: the target bank slot, the item found, the cursor state after the pickup, and the result of the drop.
+
 
 
 ## [4.60-beta4] - 2026-11-29

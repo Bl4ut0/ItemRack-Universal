@@ -208,6 +208,33 @@ function ItemRack.ClearHoldSlot(slot)
 	return true
 end
 
+-- Session-only pause (/itemrack pause <slot>). A set swap keeps a paused slot's manual hold
+-- and choice, and AutoQueue leaves the slot alone until ItemRack.ResumeQueue(slot).
+ItemRack.QueuePaused = ItemRack.QueuePaused or {}
+
+function ItemRack.PauseQueue(slot)
+	slot = tonumber(slot)
+	if not slot or slot < 0 or slot > 19 then
+		if ItemRack.Print then ItemRack.Print("Usage: /itemrack pause <slot 0-19>") end
+		return false
+	end
+	ItemRack.QueuePaused = ItemRack.QueuePaused or {}
+	ItemRack.QueuePaused[slot] = true
+	if ItemRack.Print then ItemRack.Print("Queue paused for slot " .. slot .. ". Set swaps keep its hold until /itemrack resume " .. slot .. ".") end
+	return true
+end
+
+function ItemRack.ResumeQueue(slot)
+	slot = tonumber(slot)
+	if not slot or slot < 0 or slot > 19 then
+		if ItemRack.Print then ItemRack.Print("Usage: /itemrack resume <slot 0-19>") end
+		return false
+	end
+	if ItemRack.QueuePaused then ItemRack.QueuePaused[slot] = nil end
+	if ItemRack.Print then ItemRack.Print("Queue resumed for slot " .. slot .. ".") end
+	return true
+end
+
 function ItemRack.IsSlotProtectedByManualToggle(slot)
 	if not slot or not ItemRack.ManualToggledSet or not ItemRackUser or not ItemRackUser.Sets then
 		return false
@@ -707,6 +734,7 @@ function ItemRack.ProcessAutoQueue(slot)
 		return
 	end
 	if not slot or ItemRack.NowCasting then return end
+	if ItemRack.QueuePaused and ItemRack.QueuePaused[slot] then return end
 	if not ItemRack.IsEquippedSlotStateReady(slot) then
 		if ItemRack.QueueDiagnostic then ItemRack.QueueDiagnostic("autoqueue_skipped", { reason = "slot_unresolved", slot = slot }) end
 		return
