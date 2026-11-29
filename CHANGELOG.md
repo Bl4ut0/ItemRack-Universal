@@ -3,9 +3,10 @@
 All notable changes to the TBC Anniversary port of ItemRack will be documented in this file.
 
 ## [Development]
+
+
+## [4.60-beta4] - 2026-11-29
 - **Minimap icon fits smaller buttons (EllesmereUI)**: The minimap icon no longer hardcodes LibDBIcon's 17px icon at (7, -6). When the split set icon is shown, ItemRack records the icon's geometry as it was before the split and restores it exactly when the icon goes back to solid, so buttons shrunk by EllesmereUI no longer spill past their edges. The split halves are laid out inside that same box. The circular mask override on the split icon is removed.
-
-
 
 ## [4.60-beta3] - 2026-11-28
 - **Diagnostics for open reports (no behaviour change)**: `/itemrack dump` now always includes the raw client error behind the last failed equipment transaction (`LAST TRANSACTION FAILURE`, with failing bag/slot and seconds since submit, including `settlement_timeout` for ammunition), the last ten Alt+click character-slot toggles and what each did (`CHARACTER SLOT ALT-CLICK TOGGLES`), and the options window's first-open load/show cost plus item-cache refreshes while it was open (`OPTIONS OPEN TIMING`).
