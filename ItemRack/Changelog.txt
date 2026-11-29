@@ -1,4 +1,6 @@
 __ Development __
+- Darkspear Islands: added to the bundled PVP event zone list. Existing installs receive it once (custom PVP zones are kept, and a zone you remove stays removed).
+- Bind on Equip alert: when a set swap fails, ItemRack names any Bind on Equip items in that set that are still unbound in your bags. Equip each once manually, then retry.
 
 __ New in 4.60-beta1 - By Bl4ut0 __
 - Forever combat-boundary snapshot optimization (#42): replaced per-slot/per-mode bag scans in RefreshQuickAccessMenuSnapshots with single-pass batch discovery (scanning each bag slot once across all quick-access slots and calling ItemRackTooltip:SetBagItem at most once per matching item), added input-change skip checks across combat_entry_refresh, combat_exit_refresh, and inventory_refresh when bags/gear/settings are unchanged (with 600s max-age refresh and combat-preservation invalidation), excluded ItemRackTooltip from ItemRack's own set-tooltip hooks, and added a GetContainerItemInfo isBound fast path in IsSoulbound before tooltip fallback.

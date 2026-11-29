@@ -996,6 +996,41 @@ function ItemRack.LockChangedDuringSetSwap()
 	end
 end
 
+-- Bind-on-Equip bag items raise Blizzard's equip confirmation. ItemRack cannot
+-- accept that prompt, so a set containing one can fail with no explanation.
+function ItemRack.IsBindOnEquipBagItem(bag,slot)
+	local ok, result = pcall(function()
+		if ItemRack.IsSoulbound(bag,slot) then return false end
+		ItemRackTooltip:SetBagItem(bag,slot)
+		for i=2,5 do
+			local line = _G["ItemRackTooltipTextLeft"..i]
+			local text = line and line:GetText()
+			if text == ITEM_BIND_ON_EQUIP then return true end
+		end
+		return false
+	end)
+	return ok and result == true
+end
+
+-- Returns readable names of set items currently in bags that are Bind on Equip.
+function ItemRack.GetBindOnEquipSetItems(setname)
+	local names = {}
+	local set = ItemRackUser and ItemRackUser.Sets and ItemRackUser.Sets[setname]
+	if not set or type(set.equip) ~= "table" then return names end
+	for _, id in pairs(set.equip) do
+		if id and id ~= 0 and id ~= "0" and id ~= "" then
+			local bag, slot = ItemRack.FindItemInBags(id)
+			if bag and ItemRack.IsBindOnEquipBagItem(bag,slot) then
+				local baseID = tonumber(string.match(tostring(id),"^(%d+)"))
+				local name = baseID and GetItemInfo and GetItemInfo(baseID) or tostring(id)
+				names[#names+1] = name
+			end
+		end
+	end
+	table.sort(names)
+	return names
+end
+
 function ItemRack.FailSetSwap(setname, reason, abortCode)
 	local isEventFramePlan = ItemRack.EventFramePlans and ItemRack.EventFramePlans[setname]
 	if ItemRack.SetSwapTimeout then
@@ -1029,6 +1064,11 @@ function ItemRack.FailSetSwap(setname, reason, abortCode)
 	ItemRack.Debug("Equip", "Set swap failed:", setname or "nil", reason or "unknown")
 	if not isEventFramePlan then
 		ItemRack.Print("Set swap failed for \""..tostring(setname).."\" ("..tostring(reason or "unknown").."). Previous gear was restored when possible.")
+		-- Diagnostic hint only: it must never prevent the failure restoration below.
+		local hintOK, boeItems = pcall(ItemRack.GetBindOnEquipSetItems, setname)
+		if hintOK and type(boeItems) == "table" and #boeItems > 0 then
+			ItemRack.Print("Bind on Equip items in this set may raise Blizzard's equip confirmation, which ItemRack cannot accept: "..table.concat(boeItems,", ")..". Equip each once manually, then retry.")
+		end
 	end
 	if ItemRack.UpdateCurrentSet then
 		C_Timer.After(0,ItemRack.UpdateCurrentSet)

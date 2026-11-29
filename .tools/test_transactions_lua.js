@@ -24,6 +24,7 @@ ItemRack = {
   eqBackOfTheBusOffset = 100, Debug = function() end,
   MuteSwapSounds = function() return nil end, ClearLockList = function() end,
   FindSpace = function() return nil end,
+  GetBindOnEquipSetItems = function() return {} end,
   Print = function() ItemRack.printCount = (ItemRack.printCount or 0) + 1 end,
 }
 ItemRackUser = { Sets = { Test = { equip = {}, old = {} } } }

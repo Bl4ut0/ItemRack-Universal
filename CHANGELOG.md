@@ -4,6 +4,9 @@ All notable changes to the TBC Anniversary port of ItemRack will be documented i
 
 ## [Development]
 
+- **Darkspear Islands in PVP zones**: Added Darkspear Islands to the bundled PVP event zone list. Existing installs receive it once through a targeted migration that preserves custom PVP zones and does not reset other events; a zone removed later stays removed.
+- **Bind on Equip set-swap alert**: When a set swap fails, ItemRack now names any Bind on Equip items in that set that are still unbound in your bags. Blizzard's equip confirmation can block these items and ItemRack cannot accept that prompt, so equip each once manually. Soulbound, plain and absent items are not named.
+
 
 ## [4.60-beta1] - 2026-11-26
 ### Performance & Bug Fixes

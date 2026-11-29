@@ -393,6 +393,7 @@ ItemRack.DefaultEvents = {
 			["Arathi Basin"] = 1,
 			["Warsong Gulch"] = 1,
 			["Eye of the Storm"] = 1,
+			["Darkspear Islands"] = 1,
 			["Ruins of Lordaeron"] = 1,
 			["Blade's Edge Arena"] = 1,
 			["Nagrand Arena"] = 1,
@@ -513,9 +514,37 @@ function ItemRack.LoadEvents(resetDefault,resetAll)
 		end
 	end
 
+	ItemRack.MigrateDefaultZoneAdditions()
 	ItemRack.CleanupEvents()
 	if ItemRackOpt then
 		ItemRackOpt.PopulateEventList() -- if options loaded, recreate event list there
+	end
+end
+
+-- Zones added to bundled defaults after a user already has an event. Adding them
+-- here avoids EventsVersion, which would recopy every default event. Each zone is
+-- applied once, so a user who later removes it keeps that choice.
+ItemRack.DefaultZoneAdditions = {
+	PVP = { "Darkspear Islands" },
+}
+
+function ItemRack.MigrateDefaultZoneAdditions()
+	ItemRackSettings = ItemRackSettings or {}
+	local applied = ItemRackSettings.DefaultZoneAdditionsApplied or {}
+	ItemRackSettings.DefaultZoneAdditionsApplied = applied
+	for eventName, zones in pairs(ItemRack.DefaultZoneAdditions) do
+		local event = ItemRackEvents and ItemRackEvents[eventName]
+		if event and type(event.Zones) == "table" then
+			for _, zone in ipairs(zones) do
+				local key = eventName .. ":" .. zone
+				if not applied[key] then
+					applied[key] = 1
+					if event.Zones[zone] == nil then
+						event.Zones[zone] = 1
+					end
+				end
+			end
+		end
 	end
 end
 
