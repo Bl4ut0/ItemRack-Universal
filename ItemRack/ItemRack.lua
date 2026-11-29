@@ -4181,11 +4181,18 @@ function ItemRack.ClearLockList() -- this function is called very frequently, su
 	end
 end
 
+-- A slot is empty only when the client reports no item ID. GetContainerItemLink returns nil
+-- for an occupied slot whose item data has not loaded yet, which made occupied bank slots look free.
+function ItemRack.BagSlotIsEmpty(bag,slot)
+	if GetContainerItemID and GetContainerItemID(bag,slot) then return false end
+	return not GetContainerItemLink(bag,slot)
+end
+
 function ItemRack.FindSpace()
 	for i=4,0,-1 do
 		if ItemRack.ValidBag(i) then
 			for j=1,GetContainerNumSlots(i) do
-				if not GetContainerItemLink(i,j) and not ItemRack.LockList[i][j] then
+				if ItemRack.BagSlotIsEmpty(i,j) and not ItemRack.LockList[i][j] then
 					ItemRack.LockList[i][j] = 1
 					return i,j
 				end
@@ -4199,7 +4206,7 @@ function ItemRack.FindBankSpace()
 	for _,i in pairs(ItemRack.BankSlots) do
 		if ItemRack.ValidBag(i) then
 			for j=1,GetContainerNumSlots(i) do
-				if not GetContainerItemLink(i,j) and not ItemRack.LockList[i][j] then
+				if ItemRack.BagSlotIsEmpty(i,j) and not ItemRack.LockList[i][j] then
 					ItemRack.LockList[i][j] = 1
 					return i,j
 				end
