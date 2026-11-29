@@ -13,7 +13,6 @@
 Libs\Libs.xml
 
 ItemRack.lua
-ItemRackSkins.lua
 ItemRackSpecialItems.lua
 ItemRackSpecialItemsEra.lua
 ItemRackSpecialItemsTBC.lua
