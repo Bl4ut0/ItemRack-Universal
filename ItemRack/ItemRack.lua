@@ -4203,7 +4203,7 @@ end
 
 function ItemRack.FindBankSpace()
 	if not ItemRack.BankOpen then return end
-	for _,i in pairs(ItemRack.BankSlots) do
+	local function ScanBag(i)
 		if ItemRack.ValidBag(i) then
 			for j=1,GetContainerNumSlots(i) do
 				if ItemRack.BagSlotIsEmpty(i,j) and not ItemRack.LockList[i][j] then
@@ -4211,6 +4211,20 @@ function ItemRack.FindBankSpace()
 					return i,j
 				end
 			end
+		end
+	end
+	-- Bank bags are tried before the main bank container (-1). On Forever (1.60.1) the main
+	-- container refused a Fishing Pole that bank bag 6 accepted.
+	for _,i in ipairs(ItemRack.BankSlots) do
+		if i ~= -1 then
+			local b,j = ScanBag(i)
+			if b then return b,j end
+		end
+	end
+	for _,i in ipairs(ItemRack.BankSlots) do
+		if i == -1 then
+			local b,j = ScanBag(i)
+			if b then return b,j end
 		end
 	end
 end

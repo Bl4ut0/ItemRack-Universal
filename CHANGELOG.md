@@ -3,6 +3,8 @@
 All notable changes to the TBC Anniversary port of ItemRack will be documented in this file.
 
 ## [Development]
+- **Set transfer to bank**: Right-click set transfers now place items in bank bags before the main bank container. On Forever the main container refused the item while a bank bag accepted it, which caused "That item doesn't go in that container".
+
 - **Right-click set transfer to bank**: Fixed "That item doesn't go in that container" when a set's items were moved into the bank. ItemRack treated a bank or bag slot as empty when its item data had not loaded yet, so it aimed the transfer at an occupied slot. Empty slots are now detected from the item ID.
 
 - **Diagnostics for set-to-bank transfers (no behaviour change)**: `/itemrack dump` now records each step of a right-click set transfer to the bank: the target bank slot, the item found, the cursor state after the pickup, and the result of the drop.

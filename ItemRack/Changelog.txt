@@ -1,4 +1,6 @@
 __ Development __
+- Set transfer to bank: items go into bank bags before the main bank container, which refused them on Forever.
+
 - Set transfer to bank: fixed "That item doesn't go in that container". Occupied slots whose item data had not loaded were treated as empty.
 
 - Diagnostics: /itemrack dump now records each step of a right-click set transfer to the bank (target slot, item found, cursor state and drop result). No behaviour change.

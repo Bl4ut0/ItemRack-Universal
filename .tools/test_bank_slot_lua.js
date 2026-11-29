@@ -31,6 +31,17 @@ GetContainerItemLink = function(b, s) return nil end
 
 ${functions}
 
+-- 0. Bank bags are tried before the main container (-1), which refused a Fishing Pole on
+-- Forever while bank bag 6 accepted it. Bag 6 has a free slot here, so it must be chosen.
+ItemRack.BankSlots = { -1, 5, 6 }
+ItemRack.LockList[6] = {}
+slots[6] = 2
+local b0, s0 = ItemRack.FindBankSpace()
+assert(b0 == 6 and s0 == 1, "a free bank bag slot must be chosen before the main bank container (got " .. tostring(b0) .. "," .. tostring(s0) .. ")")
+slots[6] = 0
+ItemRack.BankSlots = { -1, 5 }
+ItemRack.LockList[-1] = {}
+ItemRack.LockList[5] = {}
 -- 1. The occupied, unloaded bank slot 1 is skipped; slot 2 is the first real free slot.
 local b, s = ItemRack.FindBankSpace()
 assert(b == -1 and s == 2, "bank deposit must skip an occupied slot whose link is not loaded (got " .. tostring(b) .. "," .. tostring(s) .. ")")
