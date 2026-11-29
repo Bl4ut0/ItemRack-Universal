@@ -535,3 +535,38 @@ assert(#timers==0 and ItemRack.InventoryRefreshState.batches==beforeBatches,
 
 print('[ISSUE 39 EXTERNAL SWAP ICON SYNC LUA] PLAYER_EQUIPMENT_CHANGED, unlock settlement and bag-lock isolation checks passed.')
 `, 'issue-39-external-swap-button-icon-sync');
+
+// Diagnostic guard: each Alt+click slot toggle is recorded, including blocked
+// attempts in combat, so a report shows whether the toggle ran.
+{
+  const buttonsSource = fs.readFileSync('ItemRack/ItemRackButtons.lua', 'utf8');
+  runLua(String.raw`
+local inCombat = false
+local printed = {}
+function InCombatLockdown() return inCombat end
+function date() return "12:00:00" end
+ItemRackUser = { Buttons = {} }
+ItemRack = {
+  Print = function(text) printed[#printed + 1] = text end,
+  Debug = function() end,
+  AddButton = function(id) ItemRackUser.Buttons[id] = {} end,
+  RemoveButton = function(id) ItemRackUser.Buttons[id] = nil end,
+}
+${extractFunction('ItemRack/ItemRackButtons.lua', 'ItemRack.ToggleButton')}
+
+ItemRack.ToggleButton(16)
+assert(ItemRackUser.Buttons[16] ~= nil, 'alt-click toggle must still add the button')
+inCombat = true
+ItemRack.ToggleButton(16)
+assert(ItemRackUser.Buttons[16] ~= nil, 'in-combat toggle must not remove the button')
+inCombat = false
+ItemRack.ToggleButton(16)
+local log = ItemRack.SlotToggleLog
+assert(#log == 3, 'every toggle attempt must be recorded')
+assert(log[1].action == 'add' and log[2].action == 'blocked_in_combat' and log[3].action == 'remove',
+  'recorded actions must match what each toggle did')
+for i = 1, 12 do ItemRack.ToggleButton(i) end
+assert(#ItemRack.SlotToggleLog == 10, 'toggle history must stay bounded to ten entries')
+print('[SLOT TOGGLE DIAGNOSTICS LUA] Add, remove, blocked-in-combat records and bounded history passed.')
+`, 'slot-toggle-diagnostics');
+}

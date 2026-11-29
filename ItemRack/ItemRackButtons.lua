@@ -277,13 +277,26 @@ function ItemRack.RemoveButton(id)
 end
 
 function ItemRack.ToggleButton(id)
-	if InCombatLockdown() then
+	-- Diagnostic history for /itemrack dump: the last ten Alt+click toggles and
+	-- what each one did, so a report can show whether the toggle ran at all.
+	local log = ItemRack.SlotToggleLog or {}
+	ItemRack.SlotToggleLog = log
+	local record = { slot = id, inCombat = InCombatLockdown() and true or false,
+		recordedAt = date and date("%H:%M:%S") or nil }
+	-- Record before acting so a call that errors still leaves its attempt visible.
+	table.insert(log, record)
+	if #log > 10 then table.remove(log, 1) end
+	if record.inCombat then
+		record.action = "blocked_in_combat"
 		ItemRack.Print("Sorry, you can't add or remove buttons during combat.")
 	elseif ItemRackUser.Buttons[id] then
+		record.action = "remove"
 		ItemRack.RemoveButton(id)
 	else
+		record.action = "add"
 		ItemRack.AddButton(id)
 	end
+	ItemRack.Debug("UI", "Slot toggle", id, record.action)
 end
 
 --[[ Button Movement ]]

@@ -1,4 +1,5 @@
 __ Development __
+- Diagnostics: /itemrack dump now includes the raw client error for the last failed equipment transaction, the last ten Alt+click slot toggles and their result, and the options window's first-open timing. No behaviour change.
 
 __ New in 4.60-beta2 - By Bl4ut0 __
 - Darkspear Islands: added to the bundled PVP event zone list. Existing installs receive it once (custom PVP zones are kept, and a zone you remove stays removed).

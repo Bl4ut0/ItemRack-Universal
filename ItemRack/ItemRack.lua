@@ -8432,14 +8432,24 @@ end
 --[[ Non-LoD options support ]]
 
 function ItemRack.ToggleOptions(self,tab)
+	local timing = ItemRack.OptionsOpenTiming or {}
+	ItemRack.OptionsOpenTiming = timing
 	if not ItemRackOptFrame then
+		-- Diagnostic only: first-open cost of the load-on-demand options addon.
+		local loadStart = debugprofilestop and debugprofilestop()
 		EnableAddOn("ItemRackOptions") -- it's LoD, and required. Enable if disabled
 		LoadAddOn("ItemRackOptions")
+		if loadStart and debugprofilestop then timing.loadMs = debugprofilestop() - loadStart end
 	end
 	if ItemRackOptFrame:IsVisible() then
 		ItemRackOptFrame:Hide()
 	else
+		local showStart = debugprofilestop and debugprofilestop()
 		ItemRackOptFrame:Show()
+		if showStart and debugprofilestop then
+			timing.lastShowMs = debugprofilestop() - showStart
+			timing.opens = (timing.opens or 0) + 1
+		end
 		if tab then
 			ItemRackOpt.TabOnClick(self,tab)
 		end
@@ -9265,6 +9275,12 @@ function ItemRack.SlashHandler(arg1)
 			end
 			
 			dumpText = dumpText .. "\n\n=== BUTTON INPUT DIAGNOSTICS ===\n" .. ItemRackLogFrame.Serialize(ItemRack.ButtonInputDiagnostics or {})
+			-- Always included, without a debug tag: the raw client error behind the
+			-- last failed equipment transaction, the last Alt+click slot toggles,
+			-- and the options window's first-open cost.
+			dumpText = dumpText .. "\n\n=== LAST TRANSACTION FAILURE ===\n" .. ItemRackLogFrame.Serialize(ItemRack.LastTransactionFailure or {})
+			dumpText = dumpText .. "\n\n=== CHARACTER SLOT ALT-CLICK TOGGLES (last 10) ===\n" .. ItemRackLogFrame.Serialize(ItemRack.SlotToggleLog or {})
+			dumpText = dumpText .. "\n\n=== OPTIONS OPEN TIMING ===\n" .. ItemRackLogFrame.Serialize(ItemRack.OptionsOpenTiming or {})
 			dumpText = dumpText .. "\n\n=== ENABLED ADDONS ===\n"
 			local getNumAddOns = (C_AddOns and C_AddOns.GetNumAddOns) or _G.GetNumAddOns
 			local getAddOnInfo = (C_AddOns and C_AddOns.GetAddOnInfo) or _G.GetAddOnInfo

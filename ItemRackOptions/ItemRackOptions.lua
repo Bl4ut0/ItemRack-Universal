@@ -142,6 +142,9 @@ function ItemRackOpt.OnEvent(self, event, ...)
 			ItemRackOpt.ValidateSetButtons()
 		end
 	elseif event == "GET_ITEM_INFO_RECEIVED" and ItemRackOptFrame:IsVisible() then
+		-- Diagnostic count: how many item-cache refreshes ran while the window was open.
+		local timing = ItemRack.OptionsOpenTiming
+		if timing then timing.itemInfoRefreshes = (timing.itemInfoRefreshes or 0) + 1 end
 		-- GetItemInfo may initially return no texture. Rebuild only the icon
 		-- choices when the cache completes; never disturb the set being edited.
 		ItemRackOpt.PopulateInvIcons()

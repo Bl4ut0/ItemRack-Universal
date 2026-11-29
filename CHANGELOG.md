@@ -4,6 +4,8 @@ All notable changes to the TBC Anniversary port of ItemRack will be documented i
 
 ## [Development]
 
+- **Diagnostics for open reports (no behaviour change)**: `/itemrack dump` now always includes the raw client error behind the last failed equipment transaction (`LAST TRANSACTION FAILURE`, with failing bag/slot and seconds since submit, including `settlement_timeout` for ammunition), the last ten Alt+click character-slot toggles and what each did (`CHARACTER SLOT ALT-CLICK TOGGLES`), and the options window's first-open load/show cost plus item-cache refreshes while it was open (`OPTIONS OPEN TIMING`).
+
 
 ## [4.60-beta2] - 2026-11-28
 - **Darkspear Islands in PVP zones**: Added Darkspear Islands to the bundled PVP event zone list. Existing installs receive it once through a targeted migration that preserves custom PVP zones and does not reset other events; a zone removed later stays removed.

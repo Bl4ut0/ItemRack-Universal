@@ -578,3 +578,35 @@ assert(#ItemRack.GetBindOnEquipSetItems("Missing") == 0,
 print('[BIND ON EQUIP ALERT LUA] Unbound Bind on Equip items are named; soulbound, plain and absent items are ignored.')
 `, 'boe-set-swap-alert');
 }
+
+// Diagnostic guard: a client pickup error must survive into the last-failure
+// record (for /itemrack dump) instead of collapsing into the generic api_error.
+runCase(
+  'client pickup error text is retained for dump diagnostics',
+  `${common}
+local bags = { [0] = { [1] = 9001 } }
+local inventory = { [13] = 8001 }
+cursor = nil
+function ItemRack.GetID(bag, slot)
+  if slot then return bags[bag] and bags[bag][slot] or 0 end
+  return inventory[bag] or 0
+end
+function CursorHasItem() return cursor ~= nil end
+function PickupContainerItem(bag, slot) error("Invalid item location (test pickup)") end
+function PickupInventoryItem(slot) error("Invalid item location (test pickup)") end
+`,
+  String.raw`
+local result, request = ItemRack.StartEquipmentTransaction({
+  origin = "manual_popup",
+  steps = { ItemRack.NewEquipmentMove(0, 1, 13, nil) },
+})
+RunTimers()
+local failure = ItemRack.LastTransactionFailure
+assert(failure ~= nil, "a failed submission must record a last-failure entry")
+assert(failure.reason == "api_error", "the generic reason must remain api_error")
+assert(string.find(failure.submitError or "", "Invalid item location", 1, true),
+  "the raw client error text must be retained for the dump")
+assert(failure.from and failure.from.bag == 0 and failure.from.slot == 1,
+  "the failing source location must be recorded")
+`
+);
