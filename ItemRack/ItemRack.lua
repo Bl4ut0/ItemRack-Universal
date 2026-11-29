@@ -616,11 +616,19 @@ ItemRack.Menu = {}
 ItemRack.PinnedMenu = {}
 ItemRack.MenuSnapshots = {}
 ItemRack.LockList = {} -- index -2 to 11, flag whether item is tagged already for swap
-if ItemRack.IsClassic() then
-	ItemRack.BankSlots = { -1,5,6,7,8,9,10 }
-elseif ItemRack.IsBCC() or ItemRack.IsWrath() or ItemRack.IsCata() then
-	ItemRack.BankSlots = { -1,5,6,7,8,9,10,11 }
+-- Bank containers to scan. Forever (retail-style character bank tabs; TOC 16001 also
+-- falls in the Classic TOC range, so it is checked first) uses bank tabs 6-14, where tab 6 is
+-- the main bank. Classic/BCC/Wrath/Cata use container -1 plus bank bags.
+function ItemRack.ResolveBankSlots()
+	if ItemRack.IsForever() then
+		return { 6,7,8,9,10,11,12,13,14 }
+	elseif ItemRack.IsClassic() then
+		return { -1,5,6,7,8,9,10 }
+	elseif ItemRack.IsBCC() or ItemRack.IsWrath() or ItemRack.IsCata() then
+		return { -1,5,6,7,8,9,10,11 }
+	end
 end
+ItemRack.BankSlots = ItemRack.ResolveBankSlots()
 ItemRack.KnownItems = {} -- cache of known item locations for fast lookup
 
 ItemRack.SlotInfo = {

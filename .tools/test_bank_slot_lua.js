@@ -58,3 +58,26 @@ assert(b == -1 and s == 1, "an empty bank slot must still be used")
 `, 'bank-deposit-occupied-unloaded-slot');
 
 console.log('test_bank_slot_lua: all checks passed');
+
+// Regression: Forever (TOC 16001) is inside the Classic TOC range. Its bank is retail-style
+// character bank tabs, with tab 6 as the main bank, so it must not get the Classic list.
+const resolveBankSlots = extractFunction(file, 'ItemRack.ResolveBankSlots');
+runLua(String.raw`
+ItemRack = {}
+local mode = "forever"
+function ItemRack.IsForever() return mode == "forever" end
+function ItemRack.IsClassic() return mode == "forever" or mode == "classic" end
+function ItemRack.IsBCC() return mode == "bcc" end
+function ItemRack.IsWrath() return false end
+function ItemRack.IsCata() return false end
+${resolveBankSlots}
+local function has(list, v) for _, x in ipairs(list) do if x == v then return true end end return false end
+
+local f = ItemRack.ResolveBankSlots()
+assert(has(f, 6) and not has(f, -1), "Forever must use bank tabs (6 included, -1 excluded)")
+
+mode = "classic"
+local c = ItemRack.ResolveBankSlots()
+assert(has(c, -1) and has(c, 5), "Classic must keep container -1 and bank bags")
+`, 'bank-slots-by-client');
+console.log('test_bank_slot_lua: client bank lists passed');

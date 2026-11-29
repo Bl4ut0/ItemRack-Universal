@@ -1,4 +1,6 @@
 __ Development __
+- Forever bank: ItemRack now uses the bank tabs (tab 6 is the main bank) instead of the Classic bank containers, so bank transfers use the real contents.
+
 - Set transfer to bank: items go into bank bags before the main bank container, which refused them on Forever.
 
 - Set transfer to bank: fixed "That item doesn't go in that container". Occupied slots whose item data had not loaded were treated as empty.
