@@ -665,7 +665,7 @@ function ItemRack.EquipSet(setname, disableSound, isSecureKeybind)
 		local source = set[field]
 		if type(source) == "table" then
 			for i in pairs(source) do
-				if type(i) == "number" and not (ItemRack.QueuePaused and ItemRack.QueuePaused[i]) then
+				if type(i) == "number" and not (ItemRack.IsQueuePaused and ItemRack.IsQueuePaused(i)) then
 					if ItemRack.ManualQueueChoice then
 						ItemRack.ClearManualQueueChoice(i)
 					end

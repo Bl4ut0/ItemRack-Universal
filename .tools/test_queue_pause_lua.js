@@ -3,33 +3,55 @@ const assert = require('assert');
 const { extractFunction, runLua } = require('./lib/lua_harness');
 
 // Regression for GitHub #40: /itemrack pause <slot> keeps a slot's manual hold and choice
-// through set swaps from macros, and AutoQueue leaves the slot alone until /itemrack resume.
+// through set swaps from macros, AutoQueue leaves the slot alone until resumed, and the
+// "Pause applies to all sets" setting limits a pause to the set it was used in.
 const queueFile = 'ItemRack/ItemRackQueue.lua';
 const equipFile = 'ItemRack/ItemRackEquip.lua';
+const fns = [
+  extractFunction(queueFile, 'ItemRack.IsQueuePaused'),
+  extractFunction(queueFile, 'ItemRack.PauseQueue'),
+  extractFunction(queueFile, 'ItemRack.ResumeQueue'),
+].join('\n');
 
 runLua(String.raw`
 ItemRack = {}
 ItemRack.Printed = {}
 function ItemRack.Print(msg) ItemRack.Printed[#ItemRack.Printed + 1] = msg end
-${extractFunction(queueFile, 'ItemRack.PauseQueue')}
-${extractFunction(queueFile, 'ItemRack.ResumeQueue')}
+ItemRackUser = { CurrentSet = "Fish" }
+ItemRackSettings = { QueuePauseAllSets = "ON" }
+${fns}
 
--- 1. Pause and resume toggle the slot's state.
-assert(ItemRack.PauseQueue(5) == true and ItemRack.QueuePaused[5] == true, "PauseQueue must mark the slot paused")
-assert(ItemRack.PauseQueue(25) == false and ItemRack.QueuePaused[25] == nil, "slot 25 must be rejected")
-assert(ItemRack.ResumeQueue(5) == true and ItemRack.QueuePaused[5] == nil, "ResumeQueue must clear the pause")
+-- 1. Pause and resume toggle the slot's state and reject bad slots.
+assert(ItemRack.PauseQueue(5) == true and ItemRack.IsQueuePaused(5), "PauseQueue must mark the slot paused")
+assert(ItemRack.PauseQueue(25) == false and not ItemRack.IsQueuePaused(25), "slot 25 must be rejected")
+assert(ItemRack.ResumeQueue(5) == true and not ItemRack.IsQueuePaused(5), "ResumeQueue must clear the pause")
 assert(ItemRack.ResumeQueue(-1) == false, "slot -1 must be rejected")
-`, 'queue-pause-state');
 
-// The set-swap clear skips paused slots, and AutoQueue returns early for them. Both run inside
-// large functions, so they are checked against the source text.
+-- 2. All sets (default): the pause holds across set changes.
+ItemRack.PauseQueue(6)
+ItemRackUser.CurrentSet = "Combat"
+assert(ItemRack.IsQueuePaused(6), "with Pause applies to all sets, a pause holds in another set")
+ItemRack.ResumeQueue(6)
+
+-- 3. This set only: the pause holds in the set it was used in and not in another set.
+ItemRackSettings.QueuePauseAllSets = "OFF"
+ItemRackUser.CurrentSet = "Fish"
+ItemRack.PauseQueue(7)
+assert(ItemRack.IsQueuePaused(7), "a per-set pause holds in the set it was used in")
+ItemRackUser.CurrentSet = "Combat"
+assert(not ItemRack.IsQueuePaused(7), "a per-set pause must not hold in another set")
+ItemRackUser.CurrentSet = "Fish"
+assert(ItemRack.IsQueuePaused(7), "a per-set pause holds again when its set returns")
+`, 'queue-pause-scope');
+
+// The set-swap clear and AutoQueue both go through the helper.
 const equipSource = fs.readFileSync(equipFile, 'utf8');
-assert.ok(/type\(i\) == "number" and not \(ItemRack\.QueuePaused and ItemRack\.QueuePaused\[i\]\)/.test(equipSource),
+assert.ok(equipSource.includes('ItemRack.IsQueuePaused and ItemRack.IsQueuePaused(i)'),
   'EquipSet must skip the manual hold and burnt-item clear for paused slots');
 const queueSource = fs.readFileSync(queueFile, 'utf8');
 const autoQueueStart = queueSource.indexOf('function ItemRack.ProcessAutoQueue(slot)');
-const autoQueueBody = queueSource.slice(autoQueueStart, autoQueueStart + 600);
-assert.ok(autoQueueBody.includes('if ItemRack.QueuePaused and ItemRack.QueuePaused[slot] then return end'),
+const autoQueueBody = queueSource.slice(autoQueueStart, autoQueueStart + 900);
+assert.ok(autoQueueBody.includes('if ItemRack.IsQueuePaused and ItemRack.IsQueuePaused(slot) then return end'),
   'ProcessAutoQueue must skip paused slots');
 
 console.log('test_queue_pause_lua: all checks passed');
