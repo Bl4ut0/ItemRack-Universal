@@ -588,6 +588,7 @@ ItemRackSettings = {
 	EquipOnSetPick = "OFF", -- whether to equip a set when picked in the set tab of options
 	MinimapTooltip = "ON", -- whether to display the minimap button tooltip to explain clicks
 	MinimapMenuDir = "Auto", -- which way the minimap set menu opens: Auto, Up, Down, Left or Right
+	QueuePauseAllSets = "ON", -- ON: /itemrack pause applies to every set; OFF: only to the set it was used in
 	CharacterSheetMenus = "ON", -- whether to display slot menus on mouseover of the character sheet
 	LeftSlotsGoRight = "ON", -- whether left-side character slots dock their menus to the RIGHT instead of left
 	LeftSlotsGoRightDefaultSet = true, -- whether the default has been set/migrated to ON to fix off-screen issue
@@ -3038,6 +3039,7 @@ function ItemRack.InitCore()
 	ItemRackSettings.MinimapTooltip = ItemRackSettings.MinimapTooltip or "ON" -- 2.21
 	ItemRackSettings.MinimapMenuDir = ItemRackSettings.MinimapMenuDir or "Auto"
 	ItemRackSettings.CooldownFont = ItemRackSettings.CooldownFont or "FRIZQT__.TTF"
+	ItemRackSettings.QueuePauseAllSets = ItemRackSettings.QueuePauseAllSets or "ON"
 	ItemRackSettings.CharacterSheetMenus = ItemRackSettings.CharacterSheetMenus or "ON" -- 2.22
 	ItemRackSettings.DisableAltClick = ItemRackSettings.DisableAltClick or "OFF" -- 2.23
 	ItemRackSettings.HidePetBattle = ItemRackSettings.HidePetBattle or "ON" -- 2.87

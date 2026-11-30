@@ -212,6 +212,15 @@ end
 -- and choice, and AutoQueue leaves the slot alone until ItemRack.ResumeQueue(slot).
 ItemRack.QueuePaused = ItemRack.QueuePaused or {}
 
+-- A paused slot is active when Pause applies to all sets (default), or when the set that was
+-- equipped at pause time is still the current set.
+function ItemRack.IsQueuePaused(slot)
+	slot = tonumber(slot)
+	if not slot or not ItemRack.QueuePaused or not ItemRack.QueuePaused[slot] then return false end
+	if not ItemRackSettings or ItemRackSettings.QueuePauseAllSets ~= "OFF" then return true end
+	return ItemRack.QueuePausedSet ~= nil and ItemRack.QueuePausedSet[slot] == (ItemRackUser and ItemRackUser.CurrentSet)
+end
+
 function ItemRack.PauseQueue(slot)
 	slot = tonumber(slot)
 	if not slot or slot < 0 or slot > 19 then
@@ -220,6 +229,8 @@ function ItemRack.PauseQueue(slot)
 	end
 	ItemRack.QueuePaused = ItemRack.QueuePaused or {}
 	ItemRack.QueuePaused[slot] = true
+	ItemRack.QueuePausedSet = ItemRack.QueuePausedSet or {}
+	ItemRack.QueuePausedSet[slot] = ItemRackUser and ItemRackUser.CurrentSet or nil
 	if ItemRack.Print then ItemRack.Print("Queue paused for slot " .. slot .. ". Set swaps keep its hold until /itemrack resume " .. slot .. ".") end
 	return true
 end
@@ -231,6 +242,7 @@ function ItemRack.ResumeQueue(slot)
 		return false
 	end
 	if ItemRack.QueuePaused then ItemRack.QueuePaused[slot] = nil end
+	if ItemRack.QueuePausedSet then ItemRack.QueuePausedSet[slot] = nil end
 	if ItemRack.Print then ItemRack.Print("Queue resumed for slot " .. slot .. ".") end
 	return true
 end
@@ -734,7 +746,7 @@ function ItemRack.ProcessAutoQueue(slot)
 		return
 	end
 	if not slot or ItemRack.NowCasting then return end
-	if ItemRack.QueuePaused and ItemRack.QueuePaused[slot] then return end
+	if ItemRack.IsQueuePaused and ItemRack.IsQueuePaused(slot) then return end
 	if not ItemRack.IsEquippedSlotStateReady(slot) then
 		if ItemRack.QueueDiagnostic then ItemRack.QueueDiagnostic("autoqueue_skipped", { reason = "slot_unresolved", slot = slot }) end
 		return

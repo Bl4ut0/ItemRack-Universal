@@ -522,6 +522,9 @@ Sets, AutoQueue & Events:
 * Use per-set queues [Character-specific; Fresh-profile default: OFF;
   requires Enable AutoQueue] Stores queue order, policies, icons, and enabled
   state with each saved set instead of using only Global Queues.
+* Pause applies to all sets [Account-wide; Fresh-profile default: ON] When on,
+  /itemrack pause holds a slot in every set. When off, the pause only applies while
+  the set it was used in is still active.
 * Inherit previous set queues [Character-specific; Fresh-profile default: ON]
   Lets partial sets inherit queue context for untouched slots from the prior
   active set.
