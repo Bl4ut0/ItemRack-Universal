@@ -3,6 +3,8 @@
 All notable changes to the TBC Anniversary port of ItemRack will be documented in this file.
 
 ## [Development]
+- **Cooldown number font (#19)**: A new "Large number font" option picks the font used for large cooldown numbers: Friz Quadrata (default), Arial Narrow, Morpheus or Skurri. Click the button to cycle. Small numbers are unchanged.
+
 
 
 ## [4.60] - 2026-11-29

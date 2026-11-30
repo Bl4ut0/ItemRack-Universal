@@ -575,6 +575,7 @@ ItemRackSettings = {
 	TooltipFollow = "OFF", -- anchor beside hovered buttons instead of default placement
 	CooldownCount = "OFF", -- whether cooldowns displayed numerically over buttons
 	LargeNumbers = "OFF", -- whether cooldown numbers displayed in large font
+	CooldownFont = "FRIZQT__.TTF", -- client font file for large cooldown numbers
 	AllowEmpty = "ON", -- allow empty slot as a choice in menus
 	HideTradables = "OFF", -- allow non-soulbound gear to appear in menu
 	AllowHidden = "ON", -- allow the ability to hide items/sets in the menu with alt+click
@@ -3036,6 +3037,7 @@ function ItemRack.InitCore()
 	ItemRackUser.SetMenuWrapValue = ItemRackUser.SetMenuWrapValue or 3 -- 2.21
 	ItemRackSettings.MinimapTooltip = ItemRackSettings.MinimapTooltip or "ON" -- 2.21
 	ItemRackSettings.MinimapMenuDir = ItemRackSettings.MinimapMenuDir or "Auto"
+	ItemRackSettings.CooldownFont = ItemRackSettings.CooldownFont or "FRIZQT__.TTF"
 	ItemRackSettings.CharacterSheetMenus = ItemRackSettings.CharacterSheetMenus or "ON" -- 2.22
 	ItemRackSettings.DisableAltClick = ItemRackSettings.DisableAltClick or "OFF" -- 2.23
 	ItemRackSettings.HidePetBattle = ItemRackSettings.HidePetBattle or "ON" -- 2.87
@@ -8557,13 +8559,28 @@ function ItemRack.ReflectMenuScale(scale)
 	end
 end
 
+-- Western client fonts offered for large cooldown numbers (file names under Fonts\).
+ItemRack.CooldownFonts = { "FRIZQT__.TTF", "ARIALN.TTF", "MORPHEUS.TTF", "SKURRI.TTF" }
+ItemRack.CooldownFontLabels = {
+	["FRIZQT__.TTF"] = "Friz Quadrata", ["ARIALN.TTF"] = "Arial Narrow",
+	["MORPHEUS.TTF"] = "Morpheus", ["SKURRI.TTF"] = "Skurri",
+}
+
+function ItemRack.GetCooldownFontPath()
+	local key = ItemRackSettings and ItemRackSettings.CooldownFont
+	for _,name in ipairs(ItemRack.CooldownFonts) do
+		if name == key then return "Fonts\\" .. name end
+	end
+	return "Fonts\\FRIZQT__.TTF"
+end
+
 function ItemRack.SetFont(button)
 	local item = _G[button.."Time"]
 	if not item then
 		return
 	end
 	if ItemRackSettings.LargeNumbers=="ON" then
-		item:SetFont("Fonts\\FRIZQT__.TTF",16,"THICKOUTLINE")
+		item:SetFont(ItemRack.GetCooldownFontPath(),16,"THICKOUTLINE")
 		item:SetTextColor(1,1,1,1)
 		item:ClearAllPoints()
 		item:SetPoint("CENTER",button,"CENTER")

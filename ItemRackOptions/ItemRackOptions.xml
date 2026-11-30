@@ -1471,6 +1471,13 @@
 							</OnClick>
 						</Scripts>
 					</Button>
+					<Button name="ItemRackOptCooldownFont" inherits="ItemRackOptCompactDropDownTemplate">
+						<Scripts>
+							<OnClick>
+								ItemRackOpt.CycleCooldownFont()
+							</OnClick>
+						</Scripts>
+					</Button>
 					<Slider name="ItemRackOptButtonSpacingSlider" inherits="ItemRackOptSliderTemplate"/>
 					<Slider name="ItemRackOptBreakoutSpacingSlider" inherits="ItemRackOptSliderTemplate"/>
 					<Slider name="ItemRackOptAlphaSlider" inherits="ItemRackOptSliderTemplate"/>

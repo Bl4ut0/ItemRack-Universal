@@ -543,6 +543,9 @@ Cooldowns & Notifications:
   cooldown time over ItemRack item buttons.
 * Large numbers [Account-wide; Fresh-profile default: OFF; requires Cooldown
   numbers] Uses the larger countdown font.
+* Large number font [Account-wide; Fresh-profile default: Friz Quadrata; requires
+  Large numbers] Chooses the font for large cooldown numbers: Friz Quadrata, Arial
+  Narrow, Morpheus or Skurri. Click the button to cycle through them.
 * Countdown at 90 [Account-wide; Fresh-profile default: OFF; requires Cooldown
   numbers] Changes the display from minutes to seconds at 90 seconds rather than
   at 60 seconds.
