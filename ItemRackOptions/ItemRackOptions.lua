@@ -3935,6 +3935,44 @@ function ItemRackOpt.ConvertZoneListToTable(list,t)
 	end
 end
 
+function ItemRackOpt.CreateBiomeEvent(eventName, biomes, options)
+	if type(eventName) ~= "string" or eventName == "" or type(biomes) ~= "table" then
+		return false
+	end
+	local biomeMap = {}
+	for k, v in pairs(biomes) do
+		if type(k) == "string" and v then
+			biomeMap[k] = true
+		elseif type(v) == "string" then
+			biomeMap[v] = true
+		end
+	end
+	ItemRackEvents[eventName] = {
+		Type = "Biome",
+		Biomes = biomeMap,
+		Unequip = 1,
+		NotInPVP = options and options.NotInPVP or nil,
+		NotInPVE = options and options.NotInPVE or nil,
+		OutOfCombatOnly = options and options.OutOfCombatOnly or nil,
+	}
+	if ItemRackOpt.PopulateEventList then ItemRackOpt.PopulateEventList() end
+	return true
+end
+
+function ItemRackOpt.CreateDualStateEvent(eventName, requiresAll, options)
+	if type(eventName) ~= "string" or eventName == "" or type(requiresAll) ~= "table" or #requiresAll < 2 then
+		return false
+	end
+	ItemRackEvents[eventName] = {
+		Type = "DualState",
+		RequiresAll = { requiresAll[1], requiresAll[2] },
+		Unequip = 1,
+		OutOfCombatOnly = options and options.OutOfCombatOnly or nil,
+	}
+	if ItemRackOpt.PopulateEventList then ItemRackOpt.PopulateEventList() end
+	return true
+end
+
 function ItemRackOpt.EventEditTypeDropDownOnClick()
 	local pickFrame = ItemRackOptEventEditPickTypeFrame
 	if pickFrame:IsVisible() then

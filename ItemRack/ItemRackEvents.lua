@@ -782,12 +782,15 @@ function ItemRack.RegisterEvents()
 				if not frame:IsEventRegistered("UPDATE_SHAPESHIFT_FORM") then
 					frame:RegisterEvent("UPDATE_SHAPESHIFT_FORM")
 				end
-			elseif eventType=="Zone" then
+			elseif eventType=="Zone" or eventType=="Biome" then
 				if not frame:IsEventRegistered("ZONE_CHANGED_NEW_AREA") then
 					frame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 				end
 				if not frame:IsEventRegistered("ZONE_CHANGED_INDOORS") then
 					frame:RegisterEvent("ZONE_CHANGED_INDOORS")
+				end
+				if eventType=="Biome" and not frame:IsEventRegistered("PLAYER_ENTERING_WORLD") then
+					frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 				end
 			elseif eventType=="Specialization" then
 				if not frame:IsEventRegistered("ACTIVE_TALENT_GROUP_CHANGED") then
@@ -826,9 +829,11 @@ function ItemRack.RegisterEvents()
 
 	ItemRack.ProcessStanceEvent()
 	ItemRack.ProcessZoneEvent()
+	ItemRack.ProcessBiomeEvent()
 	ItemRack.ProcessBuffEvent()
 	ItemRack.ProcessSpecializationEvent()
 	ItemRack.ProcessSwimmingEvent()
+	ItemRack.EvaluateDualStateEvents()
 end
 
 -- Public helpers bridge the load-on-demand options UI to the private runtime
@@ -1873,7 +1878,7 @@ function ItemRack.ProcessingFrameOnEvent(self,event,...)
 
 	local enabled = ItemRackUser.Events.Enabled
 	local events = ItemRackEvents
-	local startBuff, startZone, startStance, startSpec, eventType
+	local startBuff, startZone, startBiome, startStance, startSpec, eventType
 	local arg1, arg2 = ...;
 
 	if event == "UNIT_AURA" and arg1 == "player" then
@@ -1906,6 +1911,8 @@ function ItemRack.ProcessingFrameOnEvent(self,event,...)
 			elseif event == "ZONE_CHANGED_INDOORS" and eventType == "Zone" and select(2, IsInInstance()) == "raid" then -- if player change subzone in raid instance, toggle set change, else not.
 				startZone = 1
 				ItemRack.LastZoneChangeTime = GetTime()
+			elseif eventType=="Biome" and (event=="ZONE_CHANGED_NEW_AREA" or event=="ZONE_CHANGED_INDOORS" or event=="PLAYER_ENTERING_WORLD") then
+				startBiome = 1
 			elseif (event == "ACTIVE_TALENT_GROUP_CHANGED" or event == "PLAYER_TALENT_UPDATE" or event == "ACTIVE_COMBAT_CONFIG_CHANGED") and eventType == "Specialization" then
 				startSpec = 1
 			end
@@ -1925,6 +1932,9 @@ function ItemRack.ProcessingFrameOnEvent(self,event,...)
 	end
 	if startZone then
 		ItemRack.StartTimer("EventsZoneTimer")
+	end
+	if startBiome then
+		ItemRack.ProcessBiomeEvent(event)
 	end
 end
 
@@ -2541,6 +2551,132 @@ function ItemRack.ProcessZoneEvent(reason)
 		end
 	end
 	ItemRack.EndEventFrameBatch()
+	if ItemRack.EvaluateDualStateEvents then
+		ItemRack.EvaluateDualStateEvents()
+	end
+	return true
+end
+
+function ItemRack.ProcessBiomeEvent(reason)
+	if ItemRack.IsAutomaticSwapBlocked and ItemRack.IsAutomaticSwapBlocked() then
+		ItemRack.Debug("Events", "ProcessBiomeEvent deferred while automatic swaps are suspended:", reason or "")
+		return false
+	end
+	if not ItemRack.GetActiveBiomes or not ItemRack.HasBiomeMatch then
+		return false
+	end
+	local currentZone = GetRealZoneText and GetRealZoneText() or ""
+	local currentSubZone = GetSubZoneText and GetSubZoneText() or ""
+	local _, instanceType = IsInInstance and IsInInstance() or nil, nil
+	local activeBiomes = ItemRack.GetActiveBiomes(currentZone, currentSubZone)
+	local signature = table.concat({
+		tostring(instanceType or "none"),
+		tostring(currentZone),
+		tostring(currentSubZone),
+	}, "\031")
+	local state = ItemRack.EnsureEventFrameState()
+	local names = {}
+	for eventName in pairs(ItemRackUser.Events.Enabled) do
+		local eventData = ItemRackEvents[eventName]
+		if eventData and eventData.Type == "Biome" then
+			table.insert(names, eventName)
+		end
+	end
+	table.sort(names)
+
+	local exits, entries = {}, {}
+	for _, eventName in ipairs(names) do
+		local eventData = ItemRackEvents[eventName]
+		local excluded = (eventData.NotInPVP and (instanceType == "arena" or instanceType == "pvp"))
+			or (eventData.NotInPVE and (instanceType == "party" or instanceType == "raid" or instanceType == "none"))
+			or (eventData.OutOfCombatOnly and InCombatLockdown and InCombatLockdown())
+		local matched = not excluded and ItemRack.HasBiomeMatch(eventData.Biomes, activeBiomes)
+		local ownsFrame = state.byEvent[eventName] ~= nil
+		if matched then
+			if not ownsFrame and not eventData.ManualOverride then
+				table.insert(entries, eventName)
+			end
+			eventData.Active = true
+			if eventData.LastZoneSignature ~= signature then
+				eventData.ManualOverride = nil
+			end
+			eventData.LastZoneSignature = signature
+		elseif ownsFrame then
+			table.insert(exits, eventName)
+			eventData.Active = nil
+			eventData.LastZoneSignature = nil
+			eventData.ManualOverride = nil
+		else
+			eventData.Active = nil
+			eventData.LastZoneSignature = nil
+			eventData.ManualOverride = nil
+		end
+	end
+
+	ItemRack.BeginEventFrameBatch()
+	for _, eventName in ipairs(exits) do ItemRack.PopEvent(eventName) end
+	for _, eventName in ipairs(entries) do ItemRack.PushEvent(eventName) end
+	ItemRack.EndEventFrameBatch()
+	if ItemRack.EvaluateDualStateEvents then
+		ItemRack.EvaluateDualStateEvents()
+	end
+	return true
+end
+
+function ItemRack.EvaluateDualStateEvents()
+	if ItemRack.IsAutomaticSwapBlocked and ItemRack.IsAutomaticSwapBlocked() then
+		return false
+	end
+	if not ItemRackUser or ItemRackUser.EnableEvents == "OFF" then
+		return false
+	end
+	local enabled = ItemRackUser.Events and ItemRackUser.Events.Enabled
+	local events = ItemRackEvents
+	if not enabled or not events then return false end
+	local state = ItemRack.EnsureEventFrameState()
+	local names = {}
+	for eventName in pairs(enabled) do
+		local eventData = events[eventName]
+		if eventData and eventData.Type == "DualState" then
+			table.insert(names, eventName)
+		end
+	end
+	if #names == 0 then return true end
+	table.sort(names)
+
+	local exits, entries = {}, {}
+	for _, eventName in ipairs(names) do
+		local eventData = events[eventName]
+		local req = eventData.RequiresAll
+		local allActive = type(req) == "table" and #req >= 2
+		if allActive then
+			for _, depName in ipairs(req) do
+				local dep = events[depName]
+				if not dep or not dep.Active then
+					allActive = false
+					break
+				end
+			end
+		end
+		if allActive and eventData.OutOfCombatOnly and InCombatLockdown and InCombatLockdown() then
+			allActive = false
+		end
+		local ownsFrame = state.byEvent[eventName] ~= nil
+		if allActive then
+			if not ownsFrame then table.insert(entries, eventName) end
+			eventData.Active = true
+		elseif ownsFrame then
+			table.insert(exits, eventName)
+			eventData.Active = nil
+		else
+			eventData.Active = nil
+		end
+	end
+
+	ItemRack.BeginEventFrameBatch()
+	for _, eventName in ipairs(exits) do ItemRack.PopEvent(eventName) end
+	for _, eventName in ipairs(entries) do ItemRack.PushEvent(eventName) end
+	ItemRack.EndEventFrameBatch()
 	return true
 end
 
@@ -3008,6 +3144,9 @@ function ItemRack.ProcessBuffEvent()
 		ScheduleOnMovementRecheck(movementGeneration)
 	elseif ItemRack.PendingOnMovementGeneration == movementGeneration then
 		ItemRack.PendingOnMovementGeneration = nil
+	end
+	if ItemRack.EvaluateDualStateEvents then
+		ItemRack.EvaluateDualStateEvents()
 	end
 end
 

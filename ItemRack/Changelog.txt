@@ -1,4 +1,5 @@
 __ Development __
+- WoW Forever Biome & Dual-State Events: added ItemRackBiomesForever.lua (Forever-only) and Biome / DualState event types in ItemRackEvents.lua so sets can trigger on environmental biomes (including multi-tag zones) and dual-state conditions (e.g., The Desert Rose in Desert + Mounted, or City + OutOfCombatOnly social sets) without per-second polling.
 
 __ New in 4.60 - By Bl4ut0 __
 - Forever bank: ItemRack now uses the bank tabs (tab 6 is the main bank) instead of the Classic bank containers, so bank transfers use the real contents.

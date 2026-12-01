@@ -17,6 +17,7 @@ ItemRackSpecialItems.lua
 ItemRackSpecialItemsEra.lua
 ItemRackSpecialItemsTBC.lua
 ItemRackSpecialItemsForever.lua
+ItemRackBiomesForever.lua
 ItemRackTransaction.lua
 ItemRackEventState.lua
 ItemRackQueuePolicy.lua
