@@ -1254,7 +1254,11 @@ function ItemRack.KeyBindingsChanged()
 			if ItemRackSettings.ShowHotKeys=="ON" then
 				key = GetBindingKey("CLICK ItemRackButton"..i..":LeftButton")
 				if key then
-					hotkey:SetText(GetBindingText(key,nil,1))
+					local text = GetBindingText(key,nil,1)
+					if type(text) == "string" then
+						text = text:gsub("SHIFT%-", "s-"):gsub("CTRL%-", "c-"):gsub("ALT%-", "a-")
+					end
+					hotkey:SetText(text)
 					hotkey:SetTextColor(0.6, 0.6, 0.6, 1)
 					hotkey:Show()
 				else

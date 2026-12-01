@@ -54,8 +54,12 @@
 				<FontString name="$parentCount" inherits="NumberFontNormal" justifyH="RIGHT">
 					<Anchors><Anchor point="BOTTOMRIGHT"><Offset x="-2" y="2"/></Anchor></Anchors>
 				</FontString>
-				<FontString name="$parentHotKey" inherits="NumberFontNormalSmall" justifyH="RIGHT">
-					<Anchors><Anchor point="TOPRIGHT"><Offset x="-2" y="-2"/></Anchor></Anchors>
+				<FontString name="$parentHotKey" inherits="NumberFontNormalSmall" justifyH="RIGHT" wordWrap="false">
+					<Size y="10"/>
+					<Anchors>
+						<Anchor point="TOPLEFT"><Offset x="2" y="-2"/></Anchor>
+						<Anchor point="TOPRIGHT"><Offset x="-2" y="-2"/></Anchor>
+					</Anchors>
 				</FontString>
 				<FontString name="$parentName" inherits="GameFontHighlightSmall" justifyH="CENTER">
 					<Size x="36" y="12"/>
@@ -171,8 +175,12 @@
 				<FontString name="$parentCount" inherits="NumberFontNormal" justifyH="RIGHT">
 					<Anchors><Anchor point="BOTTOMRIGHT"><Offset x="-2" y="2"/></Anchor></Anchors>
 				</FontString>
-				<FontString name="$parentHotKey" inherits="NumberFontNormalSmall" justifyH="RIGHT">
-					<Anchors><Anchor point="TOPRIGHT"><Offset x="-2" y="-2"/></Anchor></Anchors>
+				<FontString name="$parentHotKey" inherits="NumberFontNormalSmall" justifyH="RIGHT" wordWrap="false">
+					<Size y="10"/>
+					<Anchors>
+						<Anchor point="TOPLEFT"><Offset x="2" y="-2"/></Anchor>
+						<Anchor point="TOPRIGHT"><Offset x="-2" y="-2"/></Anchor>
+					</Anchors>
 				</FontString>
 				<FontString name="$parentName" inherits="GameFontHighlightSmall" justifyH="CENTER">
 					<Size x="36" y="12"/>

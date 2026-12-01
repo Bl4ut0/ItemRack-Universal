@@ -3,6 +3,8 @@
 All notable changes to the TBC Anniversary port of ItemRack will be documented in this file.
 
 ## [Development]
+### Bug Fixes & Improvements
+- **Keybind text bounds & modifier shortening**: Constrained `$parentHotKey` in `ItemRackButtons.xml` to `TOPLEFT`–`TOPRIGHT` with `wordWrap="false"` (adapting to button scale) and abbreviated `SHIFT-` / `CTRL-` / `ALT-` to `s-` / `c-` / `a-` in `ItemRack.KeyBindingsChanged` so enabled keybind labels stay inside button bounds.
 
 
 ## [4.60] - 2026-11-29

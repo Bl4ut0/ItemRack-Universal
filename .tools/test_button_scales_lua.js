@@ -159,3 +159,36 @@ check(#queued==2 and queued[1]=="ReflectEquip20Scale" and queued[2]=="ReflectMai
 
 print(string.format("[BUTTON SCALES LUA] %d independent Equip 20 checks passed.",checks))
 `, 'button-scales');
+
+// Keybind text bounds & modifier shortening (CurseForge user_32kx4a5t8ohpt93w / T110MAS)
+const buttonsXml = fs.readFileSync('ItemRack/ItemRackButtons.xml', 'utf8');
+assert(
+  buttonsXml.includes('<FontString name="$parentHotKey" inherits="NumberFontNormalSmall" justifyH="RIGHT" wordWrap="false">') &&
+    buttonsXml.includes('<Anchor point="TOPLEFT"><Offset x="2" y="-2"/></Anchor>'),
+  'HotKey FontString must be width-constrained with wordWrap="false" inside button bounds'
+);
+runLua(String.raw`
+local checks = 0
+local function check(cond, msg) assert(cond, msg); checks = checks + 1 end
+ItemRack = { SlotInfo = { [13] = { name = 'Trinket0Slot' } } }
+ItemRackSettings = { ShowHotKeys = 'ON' }
+ItemRackUser = { Buttons = { [13] = {} } }
+local hotkey13 = {
+  SetText = function(self, t) self.text = t end,
+  SetTextColor = function(self, r, g, b, a) self.color = { r, g, b, a } end,
+  Show = function(self) self.shown = true end,
+  Hide = function(self) self.shown = false end,
+}
+_G['ItemRackButton13HotKey'] = hotkey13
+function GetBindingKey() return 'SHIFT-CTRL-ALT-F1' end
+function GetBindingText(k) return k end
+${extractFunction('ItemRack/ItemRackButtons.lua', 'ItemRack.KeyBindingsChanged')}
+ItemRack.KeyBindingsChanged()
+check(hotkey13.text == 's-c-a-F1' and hotkey13.shown == true,
+  'KeyBindingsChanged must shorten SHIFT-/CTRL-/ALT- to s-/c-/a- (got '..tostring(hotkey13.text)..')')
+ItemRackSettings.ShowHotKeys = 'OFF'
+ItemRack.KeyBindingsChanged()
+check(hotkey13.text == '' and hotkey13.shown == false,
+  'KeyBindingsChanged must clear and hide hotkey when ShowHotKeys is OFF')
+print(string.format('[KEYBIND BOUNDS LUA] %d keybind shortening and visibility checks passed.', checks))
+`, 'keybind-bounds-and-shortening');
