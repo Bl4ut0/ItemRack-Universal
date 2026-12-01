@@ -1,5 +1,6 @@
 __ Development __
 - Keybind text bounds: constrained HotKey text to button width with wordWrap="false" (adapting to button scale) and shortened SHIFT-/CTRL-/ALT- prefixes to s-/c-/a- in KeyBindingsChanged.
+- Cooldown number font (#19): choose the font for large cooldown numbers from Friz Quadrata, Arial Narrow, Morpheus or Skurri.
 
 __ New in 4.60 - By Bl4ut0 __
 - Forever bank: ItemRack now uses the bank tabs (tab 6 is the main bank) instead of the Classic bank containers, so bank transfers use the real contents.

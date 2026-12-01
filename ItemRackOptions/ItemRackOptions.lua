@@ -328,6 +328,7 @@ function ItemRackOpt.OnLoad(self)
 		{type="label",label="Cooldowns & Notifications"},
 		{type="check",optset=ItemRackSettings,variable="CooldownCount",label="Cooldown numbers",tooltip="Display the cooldown time as a number over items."},
 		{type="check",optset=ItemRackSettings,variable="LargeNumbers",depend="CooldownCount",label="Large numbers",tooltip="Use a larger font for cooldown numbers."},
+		{type="button",button=ItemRackOptCooldownFont,label="Large number font",tooltip="Font used for large cooldown numbers. Click to cycle through the available fonts."},
 		{type="check",optset=ItemRackSettings,variable="Cooldown90",depend="CooldownCount",label="Countdown at 90",tooltip="Use seconds instead of minutes starting at 90 seconds remaining."},
 		{type="check",optset=ItemRackSettings,variable="Notify",label="Notify when ready",tooltip="Announce when an item you used comes off cooldown."},
 		{type="check",optset=ItemRackSettings,variable="NotifyThirty",label="Notify at 30 seconds",tooltip="Announce when a tracked used item's cooldown reaches 30 seconds remaining, not 30 seconds after use."},
@@ -377,6 +378,7 @@ function ItemRackOpt.OnLoad(self)
 
 	ItemRackOpt.InitializeSliders()
 	ItemRackOpt.UpdateMinimapMenuDir()
+	ItemRackOpt.UpdateCooldownFontButton()
 	ItemRackOpt.UpdateQuickAccessMenuSide()
 	ItemRackOpt.UpdateQuickAccessMenuDir()
 	ItemRackOpt.TabOnClick(self,1) -- start at tab 1 (config)
@@ -413,6 +415,24 @@ function ItemRackOpt.UpdateMinimapMenuDir()
 		drop.fitted = true
 	end
 	text:SetText("Minimap: "..(ItemRackSettings.MinimapMenuDir or "Auto"))
+end
+
+function ItemRackOpt.UpdateCooldownFontButton()
+	local text = ItemRackOptCooldownFontText
+	if text then
+		text:SetText("Font: " .. (ItemRack.CooldownFontLabels[ItemRackSettings.CooldownFont] or "Friz Quadrata"))
+	end
+end
+
+function ItemRackOpt.CycleCooldownFont()
+	local fonts = ItemRack.CooldownFonts
+	local current = 1
+	for i,name in ipairs(fonts) do
+		if name == ItemRackSettings.CooldownFont then current = i end
+	end
+	ItemRackSettings.CooldownFont = fonts[current % #fonts + 1]
+	ItemRackOpt.UpdateCooldownFontButton()
+	ItemRack.ReflectCooldownFont()
 end
 
 function ItemRackOpt.UpdateQuickAccessMenuSide()
@@ -1643,7 +1663,7 @@ end
 function ItemRackOpt.GetOptionTooltip(opt)
 	local scope = opt.optset
 	if not scope and opt.type == "slider" then scope = ItemRackUser end
-	if opt.button and opt.button == ItemRackOptMinimapMenuDir then scope = ItemRackSettings end
+	if opt.button and (opt.button == ItemRackOptMinimapMenuDir or opt.button == ItemRackOptCooldownFont) then scope = ItemRackSettings end
 	if opt.button and (opt.button == ItemRackOptQuickAccessMenuSide or opt.button == ItemRackOptQuickAccessMenuDir) then scope = ItemRackUser end
 	local prefix = scope == ItemRackUser and "This character. " or scope == ItemRackSettings and "Account-wide. " or ""
 	return prefix..(opt.tooltip or "")
