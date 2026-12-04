@@ -3,7 +3,7 @@
 All notable changes to the TBC Anniversary port of ItemRack will be documented in this file.
 
 ## [Development]
-- **Macro pause for queues (#40)**: `/itemrack pause <slot>` pauses AutoQueue for a slot. A set swap from a macro keeps that slot's manual hold and choice, and AutoQueue leaves it alone until `/itemrack resume <slot>`. The pause is saved per character and survives a reload until /itemrack resume. The "Pause applies to all sets" option (on by default) can limit a pause to the set it was used in.
+- **Macro pause for queues (#40)**: `/itemrack pause <slot>` pauses AutoQueue for a slot. A set swap from a macro keeps that slot's manual hold and choice, and AutoQueue leaves it alone until `/itemrack resume <slot>`. The pause is saved per character and survives a reload until /itemrack resume. A paused slot's queue icon turns red. The "Pause applies to all sets" option (on by default) can limit a pause to the set it was used in.
 
 - **Forever bank contents and transfers**: On Forever the bank uses character bank tabs, with tab 6 as the main bank. ItemRack now scans tabs 6-14 on Forever instead of the Classic bank containers, so set transfers, bank pulls and bank deposits use the real bank contents.
 

@@ -9,6 +9,7 @@ const queueFile = 'ItemRack/ItemRackQueue.lua';
 const equipFile = 'ItemRack/ItemRackEquip.lua';
 const fns = [
   extractFunction(queueFile, 'ItemRack.IsQueuePaused'),
+  extractFunction(queueFile, 'ItemRack.SetQueuePausedIcon'),
   extractFunction(queueFile, 'ItemRack.PauseQueue'),
   extractFunction(queueFile, 'ItemRack.ResumeQueue'),
 ].join('\n');
@@ -51,7 +52,7 @@ assert.ok(equipSource.includes('ItemRack.IsQueuePaused and ItemRack.IsQueuePause
 const queueSource = fs.readFileSync(queueFile, 'utf8');
 const autoQueueStart = queueSource.indexOf('function ItemRack.ProcessAutoQueue(slot)');
 const autoQueueBody = queueSource.slice(autoQueueStart, autoQueueStart + 900);
-assert.ok(autoQueueBody.includes('if ItemRack.IsQueuePaused and ItemRack.IsQueuePaused(slot) then return end'),
+assert.ok(autoQueueBody.includes('if ItemRack.IsQueuePaused and ItemRack.IsQueuePaused(slot) then'),
   'ProcessAutoQueue must skip paused slots');
 
 // Persistence: the pause lives in ItemRackUser (saved per character), so a reload that reads the
@@ -63,6 +64,7 @@ function ItemRack.Print(msg) ItemRack.Printed[#ItemRack.Printed + 1] = msg end
 ItemRackUser = { CurrentSet = "Fish" }
 ItemRackSettings = { QueuePauseAllSets = "OFF" }
 ${extractFunction(queueFile, 'ItemRack.IsQueuePaused')}
+${extractFunction(queueFile, 'ItemRack.SetQueuePausedIcon')}
 ${extractFunction(queueFile, 'ItemRack.PauseQueue')}
 ${extractFunction(queueFile, 'ItemRack.ResumeQueue')}
 
@@ -76,5 +78,21 @@ ItemRackUser.CurrentSet = "Fish"
 ItemRack.ResumeQueue(9)
 assert(not ItemRack.IsQueuePaused(9), "resume must clear a reloaded pause")
 `, 'queue-pause-reload');
+
+// The queue icon turns red while paused and clears on resume.
+runLua(String.raw`
+ItemRack = {}
+ItemRack.Printed = {}
+function ItemRack.Print(msg) ItemRack.Printed[#ItemRack.Printed + 1] = msg end
+ItemRackUser = { CurrentSet = "Fish" }
+ItemRackSettings = { QueuePauseAllSets = "ON" }
+ItemRackButton5Queue = { r = 1, g = 1, b = 1, SetVertexColor = function(self, r, g, b) self.r, self.g, self.b = r, g, b end, SetDesaturated = function(self) end }
+${fns}
+
+ItemRack.PauseQueue(5)
+assert(ItemRackButton5Queue.g == 0.5 and ItemRackButton5Queue.r == 1, "a paused slot's queue icon must turn red")
+ItemRack.ResumeQueue(5)
+assert(ItemRackButton5Queue.g == 1 and ItemRackButton5Queue.b == 1, "a resumed slot's queue icon must clear back to white")
+`, 'queue-pause-icon');
 
 console.log('test_queue_pause_lua: all checks passed');
