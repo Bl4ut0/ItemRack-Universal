@@ -54,4 +54,27 @@ const autoQueueBody = queueSource.slice(autoQueueStart, autoQueueStart + 900);
 assert.ok(autoQueueBody.includes('if ItemRack.IsQueuePaused and ItemRack.IsQueuePaused(slot) then return end'),
   'ProcessAutoQueue must skip paused slots');
 
+// Persistence: the pause lives in ItemRackUser (saved per character), so a reload that reads the
+// saved tables back must still hold the slot.
+runLua(String.raw`
+ItemRack = {}
+ItemRack.Printed = {}
+function ItemRack.Print(msg) ItemRack.Printed[#ItemRack.Printed + 1] = msg end
+ItemRackUser = { CurrentSet = "Fish" }
+ItemRackSettings = { QueuePauseAllSets = "OFF" }
+${extractFunction(queueFile, 'ItemRack.IsQueuePaused')}
+${extractFunction(queueFile, 'ItemRack.PauseQueue')}
+${extractFunction(queueFile, 'ItemRack.ResumeQueue')}
+
+ItemRack.PauseQueue(9)
+local saved = { QueuePaused = ItemRackUser.QueuePaused, QueuePausedSet = ItemRackUser.QueuePausedSet }
+ItemRackUser = { CurrentSet = "Fish", QueuePaused = saved.QueuePaused, QueuePausedSet = saved.QueuePausedSet }
+assert(ItemRack.IsQueuePaused(9), "a pause must survive a reload")
+ItemRackUser.CurrentSet = "Combat"
+assert(not ItemRack.IsQueuePaused(9), "a reloaded per-set pause must still only hold in its own set")
+ItemRackUser.CurrentSet = "Fish"
+ItemRack.ResumeQueue(9)
+assert(not ItemRack.IsQueuePaused(9), "resume must clear a reloaded pause")
+`, 'queue-pause-reload');
+
 console.log('test_queue_pause_lua: all checks passed');
