@@ -1,4 +1,5 @@
 __ Development __
+- Swimming gear restore (#47): keep the normal gear as the restore target when swimming starts before dismount gear finishes swapping.
 - WoW Forever Biome & Dual-State Events: added ItemRackBiomesForever.lua (Forever-only) and Biome / DualState event types in ItemRackEvents.lua so sets can trigger on environmental biomes (including multi-tag zones) and dual-state conditions (e.g., The Desert Rose in Desert + Mounted, or City + OutOfCombatOnly social sets) without per-second polling.
 - Keybind text bounds: constrained HotKey text to button width with wordWrap="false" (adapting to button scale) and shortened SHIFT-/CTRL-/ALT- prefixes to s-/c-/a- in KeyBindingsChanged.
 - Cooldown number font (#19): choose the font for large cooldown numbers from Friz Quadrata, Arial Narrow, Morpheus or Skurri.
