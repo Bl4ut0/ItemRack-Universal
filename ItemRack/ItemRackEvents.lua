@@ -1488,6 +1488,7 @@ function ItemRack.TryReconcileEventFrames(force)
 	ItemRack.EventFramePlans[setname] = {
 		revision=revision,
 		targets=targets,
+		restoredSlots=restoredSlots,
 		restoreSetName=ItemRack.EventFramePendingSetName,
 	}
 	ItemRack.EventFramePendingSetName = nil
@@ -1638,13 +1639,27 @@ function ItemRack.PushEvent(eventName, belowEventName)
 		existing and existing.eventGeneration or 0) + 1
 	ItemRack.EventGenerations[eventName] = generation
 	local slots, observed = {}, {}
+	local activePlan = ItemRack.EventFramePlans and ItemRack.EventFramePlans[ItemRack.EventFramePlanActive]
+	local pendingTargets = ItemRack.EventFramePendingTargets
+	local pendingRestores = ItemRack.EventFramePendingRestoredSlots
+	-- A new overlay can arrive before the previous overlay's exit swap settles.
+	-- Inherit its scheduled restore rather than remembering the outgoing gear.
+	local baseSetName = ItemRack.EventFramePendingSetName
+		or (activePlan and activePlan.restoreSetName) or ItemRackUser.CurrentSet
 	local blockedReason
 	if setname and ItemRackUser.Sets[setname] then
 		local ready, reason, missing = ItemRack.PreflightSetSwap(setname)
 		if ready then
 			slots = ItemRack.EventFrames.SnapshotSet(ItemRackUser.Sets[setname])
 			for _,entry in ipairs(missing or {}) do slots[entry.slot] = nil end
-			for slot in pairs(slots) do observed[slot] = ItemRack.GetID(slot) end
+			for slot in pairs(slots) do
+				if pendingRestores and pendingRestores[slot] and pendingTargets and pendingTargets[slot] ~= nil then
+					observed[slot] = pendingTargets[slot]
+				elseif activePlan and activePlan.restoredSlots and activePlan.restoredSlots[slot] then
+					observed[slot] = activePlan.targets[slot]
+				end
+				if observed[slot] == nil then observed[slot] = ItemRack.GetID(slot) end
+			end
 		else
 			blockedReason = reason
 			ItemRack.EventFrameBlockedActivations = ItemRack.EventFrameBlockedActivations or {}
@@ -1662,7 +1677,7 @@ function ItemRack.PushEvent(eventName, belowEventName)
 		setName=setname,
 		origin=eventData and eventData.Type,
 		restoreOnExit=eventData and (eventData.Unequip or (eventData.Type == "Script" and eventData.Unequip ~= false)) and true or false,
-		baseSetName=ItemRackUser.CurrentSet,
+		baseSetName=baseSetName,
 		beforeFrameId=beforeFrameId,
 		slots=slots,
 		observed=observed,

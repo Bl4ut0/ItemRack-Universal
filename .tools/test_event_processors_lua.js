@@ -744,6 +744,42 @@ check(customPop.removed and customPop.targets[13] == "Base13" and inventory[13] 
   and ItemRackUser.CurrentSet == "Base",
   "swimming-regression: Type=Script event must restore prior gear and base set when popped (restoreOnExit)")
 
+-- #47: dismount starts an async restore before Swimming takes ownership.
+-- Base and Swimming share slot 14; Riding temporarily wears a different item.
+reset()
+ItemRack.EventFramePendingRestoredSlots = {}
+ItemRackUser.Sets.Base = { equip={ [13]="Base13", [14]="Base14" } }
+ItemRackUser.CurrentSet = "Base"
+addEvent("Mounted",{ Type="Buff", Anymount=1, Unequip=1 },"Riding",{ [13]="Base13", [14]="Crop" })
+addEvent("Swimming",{
+  Type="Script", Trigger=ItemRack.DefaultEvents.Swimming.Trigger,
+  Script=ItemRack.StackedSwimmingScript,
+},"Swim",{ [13]="Swim13", [14]="Base14" })
+ItemRack.PushEvent("Mounted")
+finishObservedPlan()
+check(inventory[14] == "Crop", "issue47-swim-after-dismount: first equip riding trinket")
+ItemRack.PopEvent("Mounted")
+local realEquipSetForShore = ItemRack.EquipSet
+local shorePlanName
+ItemRack.EquipSet = function(setname) shorePlanName = setname end
+ItemRack.TryReconcileEventFrames()
+ItemRack.EquipSet = realEquipSetForShore
+check(shorePlanName and inventory[14] == "Crop",
+  "issue47-swim-after-dismount: restore was submitted but client still shows riding trinket")
+swimming = true
+ItemRack.ProcessSwimmingEvent()
+for slot,id in pairs(ItemRack.EventFramePlans[shorePlanName].targets) do inventory[slot] = id end
+ItemRack.EventFramePlanFinished(shorePlanName,true)
+finishObservedPlan()
+check(inventory[14] == "Base14" and inventory[13] == "Swim13",
+  "issue47-swim-after-dismount: swimming uses intended equipment after async settle")
+swimming = false
+ItemRack.ProcessSwimmingEvent()
+finishObservedPlan()
+check(inventory[14] == "Base14" and inventory[13] == "Base13"
+  and ItemRackUser.CurrentSet == "Base" and #ItemRackUser.EventStack == 0,
+  "issue47-swim-after-dismount: shoreline must not restore the expired riding gear or set")
+
 -- 2. Default bundled Swimming script stays untouched while Set Picker Events.Set.Swimming drives
 -- surface swimming (no MIRROR_TIMER_START), seabed walking (IsSubmerged without IsSwimming), and exit restore.
 reset()
