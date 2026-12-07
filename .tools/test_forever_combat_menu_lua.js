@@ -4,10 +4,6 @@ const fs = require('fs');
 
 const coreFile = 'ItemRack/ItemRack.lua';
 const coreSource = fs.readFileSync(coreFile,'utf8');
-const pingBinding = /<Binding name="ITEMRACK_PING_TRINKET">([\s\S]*?)<\/Binding>/
-  .exec(fs.readFileSync('ItemRack/Bindings.xml','utf8'));
-assert(pingBinding && coreSource.includes('BINDING_NAME_ITEMRACK_PING_TRINKET = "Ping hovered trinket"'),
-  'hovered trinket ping must be available in native Key Bindings');
 // Forever's API docs expose C_Ping to All and C_PingSecure to SecureOnly.
 // An addon must register its receiver even though it cannot see the sender.
 runLua(String.raw`
@@ -64,7 +60,7 @@ function CreateFrame(_,name)
   return f
 end
 ${['GetIRString','GetTrinketPingItemID','TrinketPingGetTargetInfo',
-  'TrinketPingGetIsPingable','TrinketPingGetAllowRadialWheel','PingHoveredTrinket','ConfigureTrinketPing',
+  'TrinketPingGetIsPingable','TrinketPingGetAllowRadialWheel','ConfigureTrinketPing',
   'CreateMenuButton'].map(n=>extractFunction(coreFile,`ItemRack.${n}`)).join('\n')}
 ${extractFunction('ItemRack/ItemRackButtons.lua','ItemRack.ButtonOnLoad')}
 
@@ -136,53 +132,6 @@ ItemRack.CreateMenuButton(1,ItemRack.Menu[1])
 assert(hover.attributes["ping-receiver"] and hover:GetTargetInfo().itemID==13965,
   "a reused row must accept trinket pings again")
 
--- Execute the actual XML binding body with modern/legacy mouse focus APIs.
-local sent={}
-C_Ping.SendMacroPing=function(info)
-  assert(info.itemID and not info.targetToken and not info.spellID,
-    "the binding must send an explicit item, never a world/slot/spell ping")
-  table.insert(sent,info.itemID)
-end
-local focus=hover
-function GetMouseFoci() return focus and {focus} or {} end
-local function pressPingBinding() ${pingBinding[1]} end
-before=writes
-pressPingBinding()
-assert(#sent==1 and sent[1]==13965)
-focus=pinned; pressPingBinding()
-assert(#sent==2 and sent[2]==23046,"binding must target the pinned row, not the active hover menu")
-ItemRack.Menu[1]="18820:0:0:0:0:0:0:0"
-focus={GetParent=function() return hover end}
-pressPingBinding()
-assert(#sent==3 and sent[3]==18820,"a cooldown child must resolve the current parent row")
-focus=nil; pressPingBinding()
-focus={}; pressPingBinding()
-focus={IsForbidden=function() return true end,GetParent=function() error("forbidden") end}
-pressPingBinding()
-focus={}; focus.GetParent=function(self) return self end
-pressPingBinding()
-assert(#sent==3,"no focus, unrelated/forbidden UI and parent cycles must not send pings")
-GetMouseFoci=nil
-function GetMouseFocus() return hover end
-pressPingBinding()
-assert(#sent==4 and sent[4]==18820,"legacy mouse focus must resolve the hovered trinket")
-ItemRack.Menu[1]=0; pressPingBinding()
-ItemRack.Menu[1]="Raid"; pressPingBinding()
-ItemRack.Menu[1]="19019:0:0:0:0:0:0:0"; ItemRack.menuOpen=16; pressPingBinding()
-assert(#sent==4,"empty, set and weapon rows must never fall back to world/equipped-item pings")
-assert(writes==before,"binding execution in combat must not mutate attributes")
-
-combat=false
-local equippedButton=frame("EquippedPingTest",true); equippedButton.id=13
-ItemRack.ButtonOnLoad(equippedButton)
-combat=true; equipped[13]=19341
-function GetMouseFocus() return equippedButton end
-before=writes; pressPingBinding()
-assert(#sent==5 and sent[5]==19341 and writes==before,
-  "equipped-button binding must send the actual slot item without changing equipment")
-C_Ping=nil; pressPingBinding()
-assert(#sent==5,"missing public ping support must remain a no-op")
-print("[TRINKET PING BINDING LUA] Actual XML action, distinct flyout/equipped items, child/legacy focus, combat and invalid targets passed.")
 print("[NATIVE TRINKET PINGS LUA] Equipped, hover/pinned flyouts, row reuse, invalid rows, legacy APIs and combat lookups passed.")
 `, 'native-trinket-flyout-pings');
 

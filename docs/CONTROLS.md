@@ -55,18 +55,9 @@ hover it and run `/itemrack debug mouse`, try the click, then collect a dump.
 
 ## 📋 Flyout Menu (Item Selection) Controls
 
-On clients with native item-ping support (including Forever/Camelot), hover a
-trinket icon in either a normal or pinned flyout and press your normal ping key.
-Blizzard handles the item-status message, eligibility and rate limits. The ping
-targets the hovered item, including a carried trinket, rather than the equipped
-trinket. The two equipped-trinket quick-access buttons also accept native pings.
-Pinging does not run ItemRack's equip, hold, queue or chat-link click actions.
-
-Alternatively, assign **Ping hovered trinket** under **Key Bindings > ItemRack**.
-Hover a trinket in a normal/pinned flyout or on an equipped-trinket button and
-press your assigned key. This sends that item's ID directly to Blizzard without
-using native UI hit testing. It does not swap the item into a character slot.
-The binding has no default key and does nothing away from a valid trinket icon.
+On supported clients (including Forever/Camelot), use your normal ping key over
+a trinket in a normal/pinned flyout or an equipped-trinket button. Blizzard pings
+the hovered item's status; no extra keybind, setting or equipment swap is needed.
 
 ### Standard Mode
 | Action | Effect |

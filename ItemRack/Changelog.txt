@@ -1,8 +1,6 @@
 __ Development __
 
-- Added optional ItemRack key binding "Ping hovered trinket". Sends the hovered flyout or equipped-button trinket directly to Blizzard's item-ping path, without equipping/using it or relying on native flyout hit testing. Assign your preferred key in Key Bindings.
-- Fixed flyout trinket ping setup checking a secure-only API unavailable to addons. Receivers now register using public C_Ping support detection instead of allowing pings to fall through to the world.
-- Native trinket pings: use the normal ping key over equipped-trinket buttons or trinket icons inside hover/pinned flyouts on supported clients (including Forever/Camelot). Flyout pings target the hovered item; existing mouse actions are unchanged.
+- Native trinket pings: hover an equipped-trinket button or a trinket inside a normal/pinned flyout and use your normal ping key on supported clients (including Forever/Camelot). No extra keybind or setting is needed.
 __ New in 4.60 - By Bl4ut0 __
 - Forever bank: ItemRack now uses the bank tabs (tab 6 is the main bank) instead of the Classic bank containers, so bank transfers use the real contents.
 

@@ -2,43 +2,20 @@
 
 ## Native trinket pings
 
-December 7, 2026 flyout ping click-through report: pinging the flywheel in a
-trinket flyout produced a world ping behind the icons (user screenshot).
-`ConfigureTrinketPing` checked `C_PingSecure.SendPlayerItemPing`, but Forever's
-API documentation marks `C_PingSecure` as `SecureOnly`, unavailable to addon
-code. The guard skipped receiver registration. `C_Ping.SendMacroPing` belongs
-to the public `All` environment and is now used only to detect ping support.
-See Blizzard's mirrored [public API definition](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/PingManagerDocumentation.lua)
-and [secure API definition](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/PingManagerSecureDocumentation.lua).
+The existing `.tools/test_forever_combat_menu_lua.js` suite runs two cases:
+- `reported-flyout-ping-click-through`: receivers register with public `C_Ping`
+  available and secure-only `C_PingSecure` absent. This reproduces the original
+  setup failure and guards against pings falling through to the world.
+- `native-trinket-flyout-pings`: production button creation and item resolution
+  cover equipped buttons, independent hover/pinned flyouts, refreshed/reused
+  rows, invalid/empty/set rows, missing APIs and read-only combat lookups.
 
-`reported-flyout-ping-click-through` in the existing flyout suite fails against
-the previous production guard and passes with the public guard, with `C_Ping`
-present and `C_PingSecure=nil`. The broader receiver tests now use that same
-addon-visible API environment. This reproduces the source-level registration
-failure; native mouse hit testing, the screenshot's exact live client build,
-and item eligibility still require an in-game retest.
-
-`native-trinket-flyout-pings` in `.tools/test_forever_combat_menu_lua.js` runs
-production button creation and ping target resolution for equipped buttons,
-hover flyouts and pinned flyouts. It covers distinct row targets, menu refreshes,
-reused rows, empty/invalid/set rows, missing item-ping APIs, and combat lookups
-without changing protected attributes or invoking item actions.
-
-The same test executes the actual `ITEMRACK_PING_TRINKET` XML binding action
-and checks explicit item-ID dispatch for distinct hover/pinned/equipped targets,
-refreshed rows, cooldown-child focus, modern/legacy mouse APIs, combat, forbidden
-frames, bounded parent traversal and invalid/no-target cases. It stubs the public
-sender; actual hardware-event permission and native item acceptance remain
-client-only checks. Assign **Ping hovered trinket** under Key Bindings > ItemRack
-and repeat the cases below using that key as well as the standard ping key.
-
-Client acceptance (not covered by the Lua harness): on Forever/Camelot, use
-the normal ping key over equipped, carried-ready and carried-on-cooldown
-trinkets in both hover and pinned flyouts. Confirm Blizzard announces the
-hovered item, honors its ping eligibility/settings/rate limits, and leaves the
-flyout open without equipping, using or holding the item. Repeat during combat,
-after reordering/swapping items, and with an empty slot. Native acceptance of
-unequipped items and the actual message/recipient behavior require this check.
+The capability check must use public `C_Ping.SendMacroPing`; the actual sending
+is handled by Blizzard through its native ping key, with no ItemRack binding.
+The user reported the preceding build working on Forever/Camelot. After this
+native-only cleanup, retest the normal ping key on ready/on-cooldown carried
+trinkets, equipped buttons and pinned flyouts, including in combat and after
+swaps. Native hit testing, messages and item eligibility are client-only checks.
 
 Run the complete release gate from the repository root:
 

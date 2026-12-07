@@ -4,9 +4,7 @@ All notable changes to the TBC Anniversary port of ItemRack will be documented i
 
 ## [Development]
 
-- Added an optional **Ping hovered trinket** key binding under ItemRack. It sends the hovered flyout item's ID directly through Blizzard's public item-ping path, without depending on native flyout hit testing or equipping/using the item. Also supports equipped-trinket buttons; no default key is assigned.
-- Fixed trinket ping receiver setup being skipped in the addon environment, which could let flyout pings land in the world behind the icon. Capability detection now checks public `C_Ping` instead of Blizzard's secure-only `C_PingSecure` namespace.
-- Added native trinket-status pings to equipped-trinket buttons and trinket icons inside hover and pinned flyouts on supported clients, including Forever/Camelot. Hover the desired icon and use the normal ping key. Flyout pings target that item rather than the equipped trinket; existing mouse actions are unchanged.
+- Added native trinket-status pings to equipped-trinket buttons and trinket icons inside normal and pinned flyouts on supported clients, including Forever/Camelot. Hover the desired icon and use your normal ping key; no extra keybind or setting is needed.
 
 ## [4.60] - 2026-11-29
 ### Bug Fixes & Improvements
