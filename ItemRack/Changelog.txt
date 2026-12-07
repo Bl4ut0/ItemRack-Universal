@@ -1,5 +1,6 @@
 __ Development __
 
+- Native trinket pings: hover an equipped-trinket button or a trinket inside a normal/pinned flyout and use your normal ping key on supported clients (including Forever/Camelot). No extra keybind or setting is needed.
 __ New in 4.60 - By Bl4ut0 __
 - Forever bank: ItemRack now uses the bank tabs (tab 6 is the main bank) instead of the Classic bank containers, so bank transfers use the real contents.
 

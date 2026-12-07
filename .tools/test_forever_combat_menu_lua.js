@@ -4,6 +4,137 @@ const fs = require('fs');
 
 const coreFile = 'ItemRack/ItemRack.lua';
 const coreSource = fs.readFileSync(coreFile,'utf8');
+// Forever's API docs expose C_Ping to All and C_PingSecure to SecureOnly.
+// An addon must register its receiver even though it cannot see the sender.
+runLua(String.raw`
+ItemRack={}
+C_PingSecure=nil
+C_Ping={SendMacroPing=function() error("registration must not send a ping") end}
+${['GetTrinketPingItemID','TrinketPingGetTargetInfo','TrinketPingGetIsPingable',
+  'TrinketPingGetAllowRadialWheel','ConfigureTrinketPing']
+  .map(n=>extractFunction(coreFile,`ItemRack.${n}`)).join('\n')}
+local attributes={}
+local row={SetAttribute=function(_,key,value) attributes[key]=value end}
+ItemRack.ConfigureTrinketPing(row,true)
+assert(attributes["ping-receiver"]==true,
+  "reported flyout ping click-through: register with public C_Ping while C_PingSecure is absent")
+assert(row.GetIsPingable and row.GetTargetInfo and row.GetAllowRadialWheel,
+  "native hit testing must have all receiver methods in the addon environment")
+print("[FLYOUT PING CLICK-THROUGH LUA] Receiver registration succeeds with public APIs and no secure-only namespace.")
+`, 'reported-flyout-ping-click-through');
+
+runLua(String.raw`
+ItemRack = {Menu={},PinnedMenu={},menuOpen=13,pinnedMenuOpen=14,
+  SlotInfo={[13]={name="Trinket0Slot"},[14]={name="Trinket1Slot"},[16]={name="MainHandSlot"}},
+  GetInfoByID=function() return "Trinket","texture" end,
+  SetFont=function() end,
+  MenuOnClick=function() error("ping lookup must not run equip/hold/queue/chat actions") end}
+ItemRackUser={Sets={Raid={icon="set"},["19341"]={icon="numeric-set"}}}
+ItemRackMenuFrame={}; ItemRackPinnedMenuFrame={}
+local combat=false
+local equipped={[13]=13965,[14]=18820}
+local writes=0
+function GetInventoryItemID(_,slot) return equipped[slot] end
+function GetInventorySlotInfo() return nil,"empty" end
+local function frame(name,protected)
+  local f={name=name,attributes={type1="item"},protected=protected}
+  function f:GetName() return self.name end
+  function f:GetID() return self.id end
+  function f:SetID(id) self.id=id end
+  function f:SetAttribute(key,value)
+    assert(not (combat and self.protected),"ping lookups must not change protected frames in combat")
+    self.attributes[key]=value; writes=writes+1
+  end
+  function f:SetFrameStrata() end
+  function f:RegisterForClicks() end
+  function f:SetScript(key,value) self[key]=value end
+  function f:SetChecked() end
+  return f
+end
+function CreateFrame(_,name)
+  local f=frame(name,false)
+  if name then
+    _G[name]=f
+    _G[name.."Icon"]={SetTexture=function() end}
+  end
+  return f
+end
+${['GetIRString','GetTrinketPingItemID','TrinketPingGetTargetInfo',
+  'TrinketPingGetIsPingable','TrinketPingGetAllowRadialWheel','ConfigureTrinketPing',
+  'CreateMenuButton'].map(n=>extractFunction(coreFile,`ItemRack.${n}`)).join('\n')}
+${extractFunction('ItemRack/ItemRackButtons.lua','ItemRack.ButtonOnLoad')}
+
+-- Legacy clients must not acquire ping handlers or attributes.
+for _,api in ipairs({false,{}}) do
+  C_PingSecure=nil
+  C_Ping=api or nil
+  local f=frame("Legacy",true); f.id=13
+  ItemRack.ButtonOnLoad(f)
+  assert(not f.GetTargetInfo and not f.attributes["ping-receiver"])
+end
+C_Ping={SendMacroPing=function() error("Blizzard owns sending the ping") end}
+for slot=0,20 do
+  local f=frame("ItemRackButton"..slot,true); f.id=slot
+  ItemRack.ButtonOnLoad(f)
+  assert(f.attributes.type1=="item","ping setup must preserve secure item-use attributes")
+  if slot==13 or slot==14 then
+    assert(f.attributes["ping-receiver"] and f:GetTargetInfo().itemID==equipped[slot])
+    combat=true
+    local before=writes
+    equipped[slot]=19341
+    assert(f:GetIsPingable() and f:GetTargetInfo().itemID==19341)
+    equipped[slot]=nil
+    assert(not f:GetIsPingable() and next(f:GetTargetInfo())==nil)
+    assert(writes==before,"ping lookup must not write attributes")
+    combat=false
+  else
+    assert(not f.GetTargetInfo and not f.attributes["ping-receiver"])
+  end
+end
+
+-- Execute production flyout creation, including creation/reuse during combat.
+combat=true
+ItemRack.Menu={"19341:0:0:0:0:0:0:0:runeid:123",0,"Raid","-1:0","MENU"}
+ItemRack.PinnedMenu={"18820:0:0:0:0:0:0:0"}
+local hover=ItemRack.CreateMenuButton(1,ItemRack.Menu[1])
+local pinned=ItemRack.CreateMenuButton(1,ItemRack.PinnedMenu[1],"pinned")
+assert(hover.attributes["ping-receiver"] and pinned.attributes["ping-receiver"])
+assert(hover:GetTargetInfo().itemID==19341 and pinned:GetTargetInfo().itemID==18820,
+  "hover and pinned flyouts must ping their own row rather than equipped gear")
+assert(not hover:GetAllowRadialWheel() and not pinned:GetAllowRadialWheel())
+assert(hover.OnClick==ItemRack.MenuOnClick,"native pings must preserve the flyout click handler")
+local before=writes
+ItemRack.Menu[1]="13965:123:0:0:0:0:0:0"
+assert(hover:GetTargetInfo().itemID==13965 and pinned:GetTargetInfo().itemID==18820,
+  "reordered hover menus must not change pinned-menu pings")
+ItemRack.PinnedMenu={"23046:0:0:0:0:0:0:0"}
+assert(pinned:GetTargetInfo().itemID==23046,"pinned refreshes must resolve the new row")
+assert(writes==before,"flyout ping lookup must not mutate frames or equip items")
+for idx=2,5 do
+  local f=ItemRack.CreateMenuButton(idx,ItemRack.Menu[idx])
+  if f then assert(not f:GetIsPingable() and next(f:GetTargetInfo())==nil,
+    "empty slots, set names and invalid rows must not produce item pings") end
+end
+ItemRack.Menu[1]="19341"
+assert(not hover:GetIsPingable(),"a numeric set name must not become an item ID")
+ItemRack.Menu[1]=nil
+assert(not hover:GetIsPingable(),"removed rows must not retain a stale ping")
+ItemRack.Menu[1]="19019:0:0:0:0:0:0:0"
+ItemRack.menuOpen=16
+assert(ItemRack.CreateMenuButton(1,ItemRack.Menu[1])==hover)
+assert(not hover.attributes["ping-receiver"] and not hover:GetIsPingable(),
+  "reusing a trinket row for a weapon must disable its receiver")
+ItemRack.menuOpen=20; ItemRack.Menu[1]="Raid"
+ItemRack.CreateMenuButton(1,"Raid")
+assert(not hover.attributes["ping-receiver"] and not hover:GetIsPingable())
+ItemRack.menuOpen=14; ItemRack.Menu[1]="13965:0:0:0:0:0:0:0"
+ItemRack.CreateMenuButton(1,ItemRack.Menu[1])
+assert(hover.attributes["ping-receiver"] and hover:GetTargetInfo().itemID==13965,
+  "a reused row must accept trinket pings again")
+
+print("[NATIVE TRINKET PINGS LUA] Equipped, hover/pinned flyouts, row reuse, invalid rows, legacy APIs and combat lookups passed.")
+`, 'native-trinket-flyout-pings');
+
 assert(coreSource.includes('=== BREAKOUT DISCOVERY DIAGNOSTICS ===')
   && coreSource.includes('pcall(ItemRack.GetMenuDiagnosticReport,fullDump)'),
   'breakout-diagnostics-dump: include the recorder without letting collection failure abort /dump');
@@ -853,7 +984,7 @@ ${['MenuDiagnosticValue','MenuDiagnosticCall','MenuDiagnosticCounts','GetTopMous
   'ApplyMenuFrameBackdrop','ResolveQuickAccessMenuTarget','IsPinnedMenuVisible',
   'IsSlotMenuPinned','SyncPinnedMenu','RefreshPinnedMenu','SetPinnedMenuSlot',
   'TogglePinnedMenu','DockWindows','BuildMenu','UpdateMenuCooldowns','WriteMenuCooldowns',
-  'MenuMouseover','MenuOnHide','CreateMenuButton','GetActiveChatEditBox','ChatLinkID','MenuOnClick',
+  'MenuMouseover','MenuOnHide','ConfigureTrinketPing','CreateMenuButton','GetActiveChatEditBox','ChatLinkID','MenuOnClick',
   'OnModifierStateChanged','ReflectLock','ReflectAlpha','ReflectMenuScale','SlashHandler']
   .map(n => extractFunction(coreFile, `ItemRack.${n}`)).join('\n')}
 ${extractFunction(coreFile, 'ItemRack.ShouldCompareBreakoutItems')}

@@ -55,6 +55,10 @@ hover it and run `/itemrack debug mouse`, try the click, then collect a dump.
 
 ## 📋 Flyout Menu (Item Selection) Controls
 
+On supported clients (including Forever/Camelot), use your normal ping key over
+a trinket in a normal/pinned flyout or an equipped-trinket button. Blizzard pings
+the hovered item's status; no extra keybind, setting or equipment swap is needed.
+
 ### Standard Mode
 | Action | Effect |
 |--------|--------|

@@ -184,7 +184,7 @@ const itemFunctions = [
   extractFunction(core, 'QueueFieldProxy'),
   ...['SameID','GetRuneID','HasRuneID','IsBareItemID','NormalizeItemFields',
     'SameItemFields','SameExactID','MatchesStoredItemFields','GetQueueContext',
-    'IsValidItemIcon','GetCustomItemIcon','GetTextureBySlot','CreateMenuButton',
+    'IsValidItemIcon','GetCustomItemIcon','GetTextureBySlot','ConfigureTrinketPing','CreateMenuButton',
     'GetQueues','GetQueuesEnabled'].map(n => extractFunction(core, 'ItemRack.'+n)),
   extractFunction('ItemRack/ItemRackButtons.lua','ItemRack.RefreshCustomItemIcons'),
   ...['NormalizeSetIcon','GetQualityColor','GetQueueItemLocation','IsQueueItemCarried','UpdateQueueIconButton','ApplyQueueItemIcon',

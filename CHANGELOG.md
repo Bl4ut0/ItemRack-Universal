@@ -4,6 +4,7 @@ All notable changes to the TBC Anniversary port of ItemRack will be documented i
 
 ## [Development]
 
+- Added native trinket-status pings to equipped-trinket buttons and trinket icons inside normal and pinned flyouts on supported clients, including Forever/Camelot. Hover the desired icon and use your normal ping key; no extra keybind or setting is needed.
 
 ## [4.60] - 2026-11-29
 ### Bug Fixes & Improvements

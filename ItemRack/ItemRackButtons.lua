@@ -51,6 +51,8 @@ function ItemRack.ButtonOnLoad(self)
 	self.Name = _G[name.."Name"]
 	self.Cooldown = _G[name.."Cooldown"]
 	self.UpdateTooltip = ItemRack.InventoryTooltip
+	local slot = self:GetID()
+	ItemRack.ConfigureTrinketPing(self,slot==13 or slot==14)
 
 	for _,fontString in ipairs({self.Count,self.HotKey,self.Name}) do
 		if fontString then

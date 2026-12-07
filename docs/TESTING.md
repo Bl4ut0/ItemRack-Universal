@@ -1,5 +1,22 @@
 # Automated Testing
 
+## Native trinket pings
+
+The existing `.tools/test_forever_combat_menu_lua.js` suite runs two cases:
+- `reported-flyout-ping-click-through`: receivers register with public `C_Ping`
+  available and secure-only `C_PingSecure` absent. This reproduces the original
+  setup failure and guards against pings falling through to the world.
+- `native-trinket-flyout-pings`: production button creation and item resolution
+  cover equipped buttons, independent hover/pinned flyouts, refreshed/reused
+  rows, invalid/empty/set rows, missing APIs and read-only combat lookups.
+
+The capability check must use public `C_Ping.SendMacroPing`; the actual sending
+is handled by Blizzard through its native ping key, with no ItemRack binding.
+The user reported the preceding build working on Forever/Camelot. After this
+native-only cleanup, retest the normal ping key on ready/on-cooldown carried
+trinkets, equipped buttons and pinned flyouts, including in combat and after
+swaps. Native hit testing, messages and item eligibility are client-only checks.
+
 Run the complete release gate from the repository root:
 
 ```powershell

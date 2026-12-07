@@ -6293,6 +6293,47 @@ function ItemRack.MenuOnHide(target)
 	end
 end
 
+-- Native pings read the hovered row's current model, not the equipped trinket
+-- or a cached item ID. Hover and pinned flyouts reuse buttons independently.
+function ItemRack.GetTrinketPingItemID(self)
+	if self.MenuViewKey then
+		local pinned = self.MenuViewKey == "pinned"
+		local slot = pinned and ItemRack.pinnedMenuOpen or ItemRack.menuOpen
+		if slot~=13 and slot~=14 then return nil end
+		local items = pinned and ItemRack.PinnedMenu or ItemRack.Menu
+		local item = items and items[self:GetID()]
+		if not item or ItemRackUser.Sets[item] then return nil end
+		local itemID = tonumber(ItemRack.GetIRString(item,1))
+		return itemID and itemID>0 and itemID or nil
+	end
+	return GetInventoryItemID("player",self:GetID())
+end
+
+function ItemRack.TrinketPingGetTargetInfo(self)
+	return { itemID = ItemRack.GetTrinketPingItemID(self) }
+end
+
+function ItemRack.TrinketPingGetIsPingable(self)
+	return ItemRack.GetTrinketPingItemID(self) ~= nil
+end
+
+function ItemRack.TrinketPingGetAllowRadialWheel(self)
+	return false
+end
+
+function ItemRack.ConfigureTrinketPing(self,enabled)
+	-- C_PingSecure is SecureOnly and cannot be used as an addon capability check.
+	if not (C_Ping and C_Ping.SendMacroPing) then return end
+	if enabled then
+		self.GetIsPingable = ItemRack.TrinketPingGetIsPingable
+		self.GetAllowRadialWheel = ItemRack.TrinketPingGetAllowRadialWheel
+		self.GetTargetInfo = ItemRack.TrinketPingGetTargetInfo
+		self:SetAttribute("ping-receiver",true)
+	elseif self.GetTargetInfo == ItemRack.TrinketPingGetTargetInfo then
+		self:SetAttribute("ping-receiver",false)
+	end
+end
+
 function ItemRack.CreateMenuButton(idx,itemID,viewKey)
 	if itemID=="MENU" then return end
 	local isPinned = (viewKey == "pinned")
@@ -6318,6 +6359,7 @@ function ItemRack.CreateMenuButton(idx,itemID,viewKey)
 		ItemRack.SetFont(buttonName)
 	end
 	button.MenuViewKey = isPinned and "pinned" or "hover"
+	ItemRack.ConfigureTrinketPing(button,menuOpen==13 or menuOpen==14)
 	if itemID~=0 then
 		if ItemRackUser.Sets[itemID] then
 			_G[buttonName.."Icon"]:SetTexture(ItemRackUser.Sets[itemID].icon)
