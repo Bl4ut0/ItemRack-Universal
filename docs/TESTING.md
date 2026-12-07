@@ -1,5 +1,21 @@
 # Automated Testing
 
+## Native trinket pings
+
+`native-trinket-flyout-pings` in `.tools/test_forever_combat_menu_lua.js` runs
+production button creation and ping target resolution for equipped buttons,
+hover flyouts and pinned flyouts. It covers distinct row targets, menu refreshes,
+reused rows, empty/invalid/set rows, missing item-ping APIs, and combat lookups
+without changing protected attributes or invoking item actions.
+
+Client acceptance (not covered by the Lua harness): on Forever/Camelot, use
+the normal ping key over equipped, carried-ready and carried-on-cooldown
+trinkets in both hover and pinned flyouts. Confirm Blizzard announces the
+hovered item, honors its ping eligibility/settings/rate limits, and leaves the
+flyout open without equipping, using or holding the item. Repeat during combat,
+after reordering/swapping items, and with an empty slot. Native acceptance of
+unequipped items and the actual message/recipient behavior require this check.
+
 Run the complete release gate from the repository root:
 
 ```powershell
