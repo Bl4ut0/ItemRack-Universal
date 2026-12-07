@@ -8,6 +8,7 @@ local _
 -- These globals provide the human-readable names displayed in ESC > Keybindings > AddOns > ItemRack
 -- CLICK bindings require _G["BINDING_NAME_<full action string>"] format (spaces/colons included)
 BINDING_HEADER_ITEMRACK = addon.DisplayName
+BINDING_NAME_ITEMRACK_PING_TRINKET = "Ping hovered trinket"
 _G["BINDING_NAME_CLICK ItemRackButton0:LeftButton"]  = "Ammo (Slot 0)"
 _G["BINDING_NAME_CLICK ItemRackButton1:LeftButton"]  = "Head (Slot 1)"
 _G["BINDING_NAME_CLICK ItemRackButton2:LeftButton"]  = "Neck (Slot 2)"
@@ -6321,8 +6322,30 @@ function ItemRack.TrinketPingGetAllowRadialWheel(self)
 	return false
 end
 
+-- Called by a user-assigned key, so Blizzard receives a hardware-triggered item
+-- ping without relying on its UI hit test or clicking/equipping the flyout row.
+function ItemRack.PingHoveredTrinket()
+	if not (C_Ping and C_Ping.SendMacroPing) then return false end
+	local foci = GetMouseFoci and GetMouseFoci()
+	local focus = foci and foci[1] or (GetMouseFocus and GetMouseFocus())
+	for depth=1,8 do
+		if not focus or (focus.IsForbidden and focus:IsForbidden()) then return false end
+		if focus.GetTargetInfo == ItemRack.TrinketPingGetTargetInfo then
+			local itemID = ItemRack.GetTrinketPingItemID(focus)
+			if itemID then
+				C_Ping.SendMacroPing({itemID=itemID})
+				return true
+			end
+			return false
+		end
+		focus = focus.GetParent and focus:GetParent()
+	end
+	return false
+end
+
 function ItemRack.ConfigureTrinketPing(self,enabled)
-	if not (C_PingSecure and C_PingSecure.SendPlayerItemPing) then return end
+	-- C_PingSecure is SecureOnly and cannot be used as an addon capability check.
+	if not (C_Ping and C_Ping.SendMacroPing) then return end
 	if enabled then
 		self.GetIsPingable = ItemRack.TrinketPingGetIsPingable
 		self.GetAllowRadialWheel = ItemRack.TrinketPingGetAllowRadialWheel

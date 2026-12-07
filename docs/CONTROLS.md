@@ -62,6 +62,12 @@ targets the hovered item, including a carried trinket, rather than the equipped
 trinket. The two equipped-trinket quick-access buttons also accept native pings.
 Pinging does not run ItemRack's equip, hold, queue or chat-link click actions.
 
+Alternatively, assign **Ping hovered trinket** under **Key Bindings > ItemRack**.
+Hover a trinket in a normal/pinned flyout or on an equipped-trinket button and
+press your assigned key. This sends that item's ID directly to Blizzard without
+using native UI hit testing. It does not swap the item into a character slot.
+The binding has no default key and does nothing away from a valid trinket icon.
+
 ### Standard Mode
 | Action | Effect |
 |--------|--------|

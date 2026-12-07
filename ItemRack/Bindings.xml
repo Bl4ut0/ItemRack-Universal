@@ -39,4 +39,7 @@
 	</Binding>
 	<Binding name="CLICK ItemRackButton19:LeftButton">
 	</Binding>
+	<Binding name="ITEMRACK_PING_TRINKET">
+		ItemRack.PingHoveredTrinket()
+	</Binding>
 </Bindings>
