@@ -941,12 +941,14 @@ function ItemRack.GetLockedReason()
 end
 
 function ItemRack.LockChangedDuringSetSwap()
+	local setname = ItemRack.SetSwapping
+	if not setname then return end
 	if ItemRack.ActiveEquipmentTransaction then
 		ItemRack.ReconcileEquipmentTransaction("set_resume")
-		if ItemRack.ActiveEquipmentTransaction then return end
+		-- Completion callbacks can resume or finish the set before returning.
+		if ItemRack.ActiveEquipmentTransaction or ItemRack.SetSwapping ~= setname then return end
 	end
 	if not ItemRack.AnythingLocked() then
-		local setname = ItemRack.SetSwapping
 		local disableSound = ItemRack.SetSwappingDisableSound
 		local isAutomatic = ItemRack.SetSwappingIsAutomatic
 		ItemRack.Debug("API", "Locks cleared. Resuming interrupted swap list for:", setname)
@@ -1059,6 +1061,8 @@ function ItemRack.FailSetSwap(setname, reason, abortCode)
 		end
 		set.oldset = history.oldset
 		ItemRackUser.CurrentSet = history.currentSet
+	end
+	if history then
 		ItemRack.PendingSetHistory[setname] = nil
 	end
 	ItemRack.Debug("Equip", "Set swap failed:", setname or "nil", reason or "unknown")
@@ -1173,6 +1177,11 @@ function ItemRack.IterateSwapList(setname, disableSound)
 	local swap = ItemRack.SwapList
 	if ItemRack.ActiveEquipmentTransaction then
 		return "pending"
+	end
+	if not set then
+		-- A paused swap may outlive the set it was started from.
+		ItemRack.FailSetSwap(setname, "set_missing", 4)
+		return "failed"
 	end
 
 	ItemRack.AbortSwap = nil

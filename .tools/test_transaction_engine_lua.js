@@ -312,6 +312,35 @@ assert(ItemRackUser.Sets.Test.old[1] == 1234 and ItemRackUser.Sets.Test.old[13] 
 assert(ItemRackUser.Sets.Test.oldset == "OriginalHistory", "failed set must restore its prior oldset link")
 assert(ItemRack.ActiveEquipmentTransaction == nil and ItemRack.SetSwapping == nil and ItemRack.SetSwapTimeout == nil, "failed set must leave no active transaction or watchdog")
 assert(prints == 1, "failed set transaction must report exactly once")
+
+-- curseforge-event-plan-resume-reentrant-completion
+${extractFunction('ItemRack/ItemRackEvents.lua', 'ItemRack.EventFramePlanFinished')}
+${extractFunction('ItemRack/ItemRack.lua', 'ItemRack.ScheduleAutomaticSwapResume')}
+rejectSlot14 = false
+prints = 0
+local name = "~EventFrame:9"
+ItemRackUser.Sets[name] = { equip = { [13] = 9001 } }
+ItemRack.EventFramePlans = { [name] = { revision = 9, targets = { [13] = 9001 }, restoreSetName = "Base" } }
+ItemRack.EventFramePlanActive = name
+ItemRack.EnsureEventFrameState = function() return { revision = 9 } end
+ItemRack.RefreshEventStackProjection = function() end
+ItemRack.IsAutomaticSwapBlocked = function() return false end
+ItemRack.RunAllEvents = function() end
+ItemRack.IsEventEquipment = true
+ItemRack.EquipSet(name)
+ItemRack.IsEventEquipment = nil
+assert(ItemRack.SetSwapping == name and ItemRack.ActiveEquipmentTransaction)
+-- Fire the live automatic resume callback before the ordinary transaction poll.
+local resume
+local newTimer = C_Timer.NewTimer
+C_Timer.NewTimer = function(_, callback) resume = callback; return { Cancel = function() end } end
+ItemRack.ScheduleAutomaticSwapResume("world transition", 0.05)
+C_Timer.NewTimer = newTimer
+resume()
+RunTimers()
+assert(inventory[13] == 9001 and not ItemRack.EventFramePlanActive and not ItemRackUser.Sets[name])
+assert(not ItemRack.SetSwapping and not ItemRack.ActiveEquipmentTransaction and not ItemRack.SetSwapTimeout)
+assert(ItemRackUser.CurrentSet == "Base" and prints == 0, "completed event must not report a missing set")
 `
 );
 

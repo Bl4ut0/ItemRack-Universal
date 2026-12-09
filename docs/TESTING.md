@@ -46,6 +46,17 @@ hard to reproduce manually on a character with only a few saved sets.
 
 ## User-report regression workflow
 
+December 9, 2026 CurseForge report (lord_blackadder):
+`curseforge-missing-set-during-swap-resume` in `.tools/test_transactions_lua.js`
+resumes a paused swap after its target is removed and exercises the production
+resume, iteration, and failure cleanup functions. It verifies that pending work
+and the watchdog are cleared, the missing set is not recreated, and the abort
+is reported once without submitting new equipment moves. The reporter’s actual
+sequence and behavior in the live WoW client are not verified.
+The transaction engine suite also enters through the automatic resume timer and
+verifies that a reentrant completion retires an event plan without a false
+missing-set failure. Native lock timing still needs client acceptance.
+
 November 26, 2026 #42 Forever combat-boundary frame spikes (`Zwyk`, Forever
 `1.60.1.71037` / `4.59` report with `ItemRack-snapshot-skip.txt`, plus Forever
 `1.60.1.71139` user diagnostic dump): `OnEnteringCombat`, `OnLeavingCombatOrDeath`,
