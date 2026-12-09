@@ -4,6 +4,7 @@ All notable changes to the TBC Anniversary port of ItemRack will be documented i
 
 ## [Development]
 ### New Features
+- **Equipment Manager integration**: List and preview Blizzard sets, import an equipment snapshot into ItemRack, or export a worn ItemRack set as a new Blizzard set. Use `/itemrack integration` for commands. Supported clients can report and trace active transmog outfits.
 - **WoW Forever Biome & Dual-State Event Support**: Added `ItemRackBiomesForever.lua` (Forever-only, zero overhead on Era/TBC) with `GetActiveBiomes()` / `HasBiomeMatch()` supporting `C_Biome.GetActiveBiomes()` plus curated multi-tag zone/subzone mappings (`Swamp`, `Haunted`, `Wasteland`, `Desert`, `Snow`, `Mountainous`, `Forest`, `Grassland`, `City`, `Stronghold`, `Underground`). Added `Biome` and event-driven `DualState` (`RequiresAll`) event types in `ItemRackEvents.lua` (e.g., *The Desert Rose* `274648` requiring `Desert` biome + `Mounted`, or `City` + `OutOfCombatOnly` social sets) without per-second polling.
 
 ### Bug Fixes & Improvements
@@ -12,6 +13,7 @@ All notable changes to the TBC Anniversary port of ItemRack will be documented i
 - **Keybind text bounds & modifier shortening**: Constrained `$parentHotKey` in `ItemRackButtons.xml` to `TOPLEFT`–`TOPRIGHT` with `wordWrap="false"` (adapting to button scale) and abbreviated `SHIFT-` / `CTRL-` / `ALT-` to `s-` / `c-` / `a-` in `ItemRack.KeyBindingsChanged` so enabled keybind labels stay inside button bounds.
 - **Cooldown number font (#19)**: A new "Large number font" option picks the font used for large cooldown numbers: Friz Quadrata (default), Arial Narrow, Morpheus or Skurri. Click the button to cycle. Small numbers are unchanged.
 
+- Added native trinket-status pings to equipped-trinket buttons and trinket icons inside normal and pinned flyouts on supported clients, including Forever/Camelot. Hover the desired icon and use your normal ping key; no extra keybind or setting is needed.
 
 ## [4.60] - 2026-11-29
 ### Bug Fixes & Improvements

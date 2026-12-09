@@ -208,41 +208,61 @@ function ItemRack.ClearHoldSlot(slot)
 	return true
 end
 
--- Session-only pause (/itemrack pause <slot>). A set swap keeps a paused slot's manual hold
--- and choice, and AutoQueue leaves the slot alone until ItemRack.ResumeQueue(slot).
-ItemRack.QueuePaused = ItemRack.QueuePaused or {}
+-- Pause (/itemrack pause <slot>) is saved per character in ItemRackUser, so it survives a
+-- reload. A set swap keeps a paused slot's manual hold and choice, and AutoQueue leaves the
+-- slot alone until ItemRack.ResumeQueue(slot).
 
 -- A paused slot is active when Pause applies to all sets (default), or when the set that was
 -- equipped at pause time is still the current set.
 function ItemRack.IsQueuePaused(slot)
 	slot = tonumber(slot)
-	if not slot or not ItemRack.QueuePaused or not ItemRack.QueuePaused[slot] then return false end
+	local pauses = ItemRackUser and ItemRackUser.QueuePaused
+	if not slot or not pauses or not pauses[slot] then return false end
 	if not ItemRackSettings or ItemRackSettings.QueuePauseAllSets ~= "OFF" then return true end
-	return ItemRack.QueuePausedSet ~= nil and ItemRack.QueuePausedSet[slot] == (ItemRackUser and ItemRackUser.CurrentSet)
+	local sets = ItemRackUser.QueuePausedSet
+	return sets ~= nil and sets[slot] == ItemRackUser.CurrentSet
+end
+
+-- Red tint on the slot's queue icon while the slot is paused, the same colour the Pause Queue
+-- item option uses. Clears back to white when the slot is not paused.
+function ItemRack.SetQueuePausedIcon(slot)
+	local icon = _G["ItemRackButton"..slot.."Queue"]
+	if not icon then return end
+	if ItemRack.IsQueuePaused(slot) then
+		icon.ItemRackPauseTint = true
+		icon:SetDesaturated(false)
+		icon:SetVertexColor(1,.5,.5)
+	elseif icon.ItemRackPauseTint then
+		icon.ItemRackPauseTint = nil
+		icon:SetVertexColor(1,1,1)
+	end
 end
 
 function ItemRack.PauseQueue(slot)
 	slot = tonumber(slot)
-	if not slot or slot < 0 or slot > 19 then
+	if not slot or slot < 0 or slot > 19 or slot % 1 ~= 0 then
 		if ItemRack.Print then ItemRack.Print("Usage: /itemrack pause <slot 0-19>") end
 		return false
 	end
-	ItemRack.QueuePaused = ItemRack.QueuePaused or {}
-	ItemRack.QueuePaused[slot] = true
-	ItemRack.QueuePausedSet = ItemRack.QueuePausedSet or {}
-	ItemRack.QueuePausedSet[slot] = ItemRackUser and ItemRackUser.CurrentSet or nil
+	ItemRackUser = ItemRackUser or {}
+	ItemRackUser.QueuePaused = ItemRackUser.QueuePaused or {}
+	ItemRackUser.QueuePausedSet = ItemRackUser.QueuePausedSet or {}
+	ItemRackUser.QueuePaused[slot] = true
+	ItemRackUser.QueuePausedSet[slot] = ItemRackUser.CurrentSet
+	ItemRack.SetQueuePausedIcon(slot)
 	if ItemRack.Print then ItemRack.Print("Queue paused for slot " .. slot .. ". Set swaps keep its hold until /itemrack resume " .. slot .. ".") end
 	return true
 end
 
 function ItemRack.ResumeQueue(slot)
 	slot = tonumber(slot)
-	if not slot or slot < 0 or slot > 19 then
+	if not slot or slot < 0 or slot > 19 or slot % 1 ~= 0 then
 		if ItemRack.Print then ItemRack.Print("Usage: /itemrack resume <slot 0-19>") end
 		return false
 	end
-	if ItemRack.QueuePaused then ItemRack.QueuePaused[slot] = nil end
-	if ItemRack.QueuePausedSet then ItemRack.QueuePausedSet[slot] = nil end
+	if ItemRackUser and ItemRackUser.QueuePaused then ItemRackUser.QueuePaused[slot] = nil end
+	if ItemRackUser and ItemRackUser.QueuePausedSet then ItemRackUser.QueuePausedSet[slot] = nil end
+	ItemRack.SetQueuePausedIcon(slot)
 	if ItemRack.Print then ItemRack.Print("Queue resumed for slot " .. slot .. ".") end
 	return true
 end
@@ -746,7 +766,10 @@ function ItemRack.ProcessAutoQueue(slot)
 		return
 	end
 	if not slot or ItemRack.NowCasting then return end
-	if ItemRack.IsQueuePaused and ItemRack.IsQueuePaused(slot) then return end
+	if ItemRack.IsQueuePaused and ItemRack.IsQueuePaused(slot) then
+		ItemRack.SetQueuePausedIcon(slot)
+		return
+	end
 	if not ItemRack.IsEquippedSlotStateReady(slot) then
 		if ItemRack.QueueDiagnostic then ItemRack.QueueDiagnostic("autoqueue_skipped", { reason = "slot_unresolved", slot = slot }) end
 		return

@@ -55,6 +55,10 @@ hover it and run `/itemrack debug mouse`, try the click, then collect a dump.
 
 ## 📋 Flyout Menu (Item Selection) Controls
 
+On supported clients (including Forever/Camelot), use your normal ping key over
+a trinket in a normal/pinned flyout or an equipped-trinket button. Blizzard pings
+the hovered item's status; no extra keybind, setting or equipment swap is needed.
+
 ### Standard Mode
 | Action | Effect |
 |--------|--------|
@@ -118,6 +122,15 @@ All 20 ItemRack equipment slots can be bound directly via the native WoW interfa
 | `/itemrack equip <set name>` | Equips the specified set |
 | `/itemrack toggle <set name>` | Toggles the specified set on/off |
 | `/itemrack toggle <set1>, <set2>` | Toggles between two sets |
+| `/itemrack integration list` | Lists Blizzard Equipment Manager set IDs and equipped status |
+| `/itemrack integration preview <ID>` | Previews an import with the number of included and unavailable slots |
+| `/itemrack integration import <ID>` | Copies the native set into ItemRack using base item IDs |
+| `/itemrack integration export <ItemRack set>` | Creates a Blizzard set from a saved ItemRack set you are wearing |
+| `/itemrack integration outfit` | Shows the active Blizzard transmog outfit |
+| `/itemrack integration mirror <ItemRack set>` | Forever only. Create and link a Blizzard copy of a worn ItemRack set. Saving the linked ItemRack set updates that copy when the saved gear is worn. |
+| `/itemrack integration review <ItemRack set>` | Review an incoming native edit when the original prompt was dismissed |
+| `/itemrack integration unlink <ItemRack set>` | Stop sync and keep both copies |
+| `/itemrack integration trace on/off` | Toggles chat reports of active outfit changes for this session |
 | `/itemrack hold <slot 0-19> [itemID]` | Sets a persistent manual queue hold for a slot (locks against AutoQueue) |
 | `/itemrack unhold <slot 0-19>` | Clears any manual queue hold for a slot, resuming normal AutoQueue |
 | `/itemrack lock` | Locks all buttons in place |

@@ -1,11 +1,14 @@
 [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Low')]
 param(
     [string]$SourceRoot = (Join-Path $PSScriptRoot '..'),
-    [string]$WowRoot = 'C:\Program Files (x86)\World of Warcraft'
+    [string]$WowRoot = 'C:\Program Files (x86)\World of Warcraft',
+    [ValidateSet('_anniversary_', '_classic_', '_classic_beta_', '_classic_era_', '_classic_era_ptr_', '_forever_')]
+    [string[]]$Client
 )
 
 $ErrorActionPreference = 'Stop'
 $gameVersions = @('_anniversary_', '_classic_', '_classic_beta_', '_classic_era_', '_classic_era_ptr_', '_forever_')
+if ($Client) { $gameVersions = $Client }
 $sourceRootFull = [System.IO.Path]::GetFullPath($SourceRoot)
 $itemRackSource = Join-Path $sourceRootFull 'ItemRack'
 $optionsSource = Join-Path $sourceRootFull 'ItemRackOptions'

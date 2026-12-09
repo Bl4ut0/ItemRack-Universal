@@ -1,5 +1,22 @@
 # Automated Testing
 
+## Native trinket pings
+
+The existing `.tools/test_forever_combat_menu_lua.js` suite runs two cases:
+- `reported-flyout-ping-click-through`: receivers register with public `C_Ping`
+  available and secure-only `C_PingSecure` absent. This reproduces the original
+  setup failure and guards against pings falling through to the world.
+- `native-trinket-flyout-pings`: production button creation and item resolution
+  cover equipped buttons, independent hover/pinned flyouts, refreshed/reused
+  rows, invalid/empty/set rows, missing APIs and read-only combat lookups.
+
+The capability check must use public `C_Ping.SendMacroPing`; the actual sending
+is handled by Blizzard through its native ping key, with no ItemRack binding.
+The user reported the preceding build working on Forever/Camelot. After this
+native-only cleanup, retest the normal ping key on ready/on-cooldown carried
+trinkets, equipped buttons and pinned flyouts, including in combat and after
+swaps. Native hit testing, messages and item eligibility are client-only checks.
+
 Run the complete release gate from the repository root:
 
 ```powershell
@@ -56,6 +73,14 @@ sequence and behavior in the live WoW client are not verified.
 The transaction engine suite also enters through the automatic resume timer and
 verifies that a reentrant completion retires an event plan without a false
 missing-set failure. Native lock timing still needs client acceptance.
+Equipment Manager integration is covered in `.tools/test_equipment_integrations_lua.js`
+through the production slash handler. The cases cover import slot semantics and
+repeat safety, export collision and combat safeguards, exact worn item checks,
+ignored slot cleanup after failure, the outfit event with no payload, Forever-only
+initialization, linked outbound saves, and confirmed native edits and equips
+with the saved queues retained.
+Use the [live integration matrix](EQUIPMENT_INTEGRATION_PLAN.md#live-client-checks)
+for Blizzard's native behavior.
 
 November 26, 2026 #42 Forever combat-boundary frame spikes (`Zwyk`, Forever
 `1.60.1.71037` / `4.59` report with `ItemRack-snapshot-skip.txt`, plus Forever
@@ -139,7 +164,7 @@ is made for this hypothesis; the original blocked-action report remains open.
 November 18, 2026 resolved development regressions (pending live client acceptance; no beta tag or CurseForge submission):
 1. Forever combat breakout empty menu (Discord `1.60.1.70959` dump / `4.58` and CurseForge `ginsengz` & `user_gn29nqf7pua9704t`): Supplied diagnostic dump showed `OnEnteringCombat` running `combat_entry_refresh` with `InCombatLockdown=false`, `UnitAffectingCombat=true` (`phase=transition`), and Forever's tooltip API emitting red `"Cannot change equip status while in combat"` on bag items (line 8-10 on long items, line 4 on <= 4-line items), causing `PlayerCanWear` (`wearRejected=6`) and `StoreMenuSnapshot` to overwrite the 6-trinket OOC snapshot with `{0}`. Fixed by adding `ItemRack.IsCombatEquipRestrictionText` (`PlayerCanWear` ignores temporary combat-lock red text across all lines while preserving red header proficiency and lines 5+ requirement checks), guarding `StoreMenuSnapshot` against overwriting populated snapshots with 0-item scans during combat/transition, restoring `ItemRack.Menu` safely on errors in `RefreshQuickAccessMenuSnapshots`, and refreshing OOC snapshots on `BANKFRAME_CLOSED`. Named permanent regression `reported-forever-combat-lock-tooltip` (`.tools/test_forever_combat_menu_lua.js`) failed pre-fix at the 4-line combat-lock items (`items=4, wearRejected=2`) and passes across 6-trinket transition refresh, un-cached combat discovery, combat-queue clicks, genuine level/proficiency rejection alongside combat lock, transition snapshot preservation, OOC bank-deposit empty updates, and `OnBankClose`. Client acceptance: test trinket/weapon/short-tooltip quick-access and character-sheet breakouts on Forever `1.60.1` entering combat with and without pre-hover, queuing in combat, and verifying post-combat equip.
 2. GitHub #38 (`neferens` `v4.59-beta16` dump `ItemRack Set Swap v4.59-beta16.txt`): Beta16 `set_detection_transition` evidence captured `PvE Tank Dungeon Other` -> `PeriodicQueueCheck` starting Slot 13 (`22954` Kiss of the Spider) while Slot 17 (`19019` Thunderfury) deferred to `CombatQueue[17]`, then `UpdateCurrentSet()` firing after Transaction 19 before `CombatQueue[17]` drained and matching the 1-slot `PvE Any (Drakes)` set (`15138` banked cloak + fallback cloak `23045` worn). Fixed by draining eligible out-of-combat `CombatQueue` entries in `OnEquipmentTransactionFinalized`, deferring `UpdateCurrentSet()` as `inventory_settling` while out-of-combat living `CombatQueue` entries remain pending (leaving combat/dead detection unaffected), and clearing `ManualQueueChoice`/`BurntQueueItems` across `QueueSync` slots on `EquipSet`. Extended `hybrid-unresolved-state` (`.tools/test_identity_matching_lua.js`) and added `issue-38-chained-autoqueue-no-drakes-hybrid-flash` (`.tools/test_inventory_refresh_lua.js`); both failed pre-fix (matching `PvE Any (Drakes)`) and pass across immediate chained and lock-delayed `CombatQueue[17]` draining. Reporter client acceptance on live raid/dungeon swaps remains required.
-3. GitHub #39 (`cryptonoobevo` external TrinketMenu swap button icon sync): Clicking a trinket in external `TrinketMenu` could leave `ItemRackButton13` / `14` showing the previous icon if `UNIT_INVENTORY_CHANGED` fired before client texture/item identity settled (`ManualQueueChoice` integration was added in `4.59-beta4`, while `PLAYER_EQUIPMENT_CHANGED` was unregistered and `LocksChanged` skipped button refresh). Added `ReconcileInventoryState`, `OnPlayerEquipmentChanged` (safely registered via `pcall` in `InitButtons`), and `UpdateButtonLocks` unlock propagation into `LocksChanged` -> `RequestInventoryRefresh("locks_changed")`. Named permanent regression `issue-39-external-swap-button-icon-sync` (`.tools/test_inventory_refresh_lua.js`) exercises delayed `PLAYER_EQUIPMENT_CHANGED`, `ITEM_LOCK_CHANGED` unlock settlement, `ManualQueueChoice` retention against AutoQueue revert, and no-op behavior on bag-only locks. Live client acceptance with TrinketMenu remains required; the separate "Keep Menu Open" feature request in #39 remains unimplemented pending separate design/plan scope.
+3. GitHub #39 (`cryptonoobevo` external TrinketMenu swap button icon sync): Clicking a trinket in external `TrinketMenu` could leave `ItemRackButton13` / `14` showing the previous icon if `UNIT_INVENTORY_CHANGED` fired before client texture/item identity settled (`ManualQueueChoice` integration was added in `4.59-beta4`, while `PLAYER_EQUIPMENT_CHANGED` was unregistered and `LocksChanged` skipped button refresh). Added `ReconcileInventoryState`, `OnPlayerEquipmentChanged` (safely registered via `pcall` in `InitButtons`), and `UpdateButtonLocks` unlock propagation into `LocksChanged` -> `RequestInventoryRefresh("locks_changed")`. Named permanent regression `issue-39-external-swap-button-icon-sync` (`.tools/test_inventory_refresh_lua.js`) exercises delayed `PLAYER_EQUIPMENT_CHANGED`, `ITEM_LOCK_CHANGED` unlock settlement, `ManualQueueChoice` retention against AutoQueue revert, and no-op behavior on bag-only locks. Live client acceptance with TrinketMenu remains required; the separate "Keep Menu Open" request is implemented on dev as Shift+Left-Click to pin a quick-access breakout. The pinned-breakout suite exercises it, and live acceptance remains open.
 4. Remaining CurseForge reports without full live-client verification: `MisaKGO` (WoW:F 19/11/26 Secondary Spec vs Druid Cat/Bear stance override) received Blizzard-source-verified Forever (`Camelot`) spec compatibility updates (`_G.GetNumSpecGroups` fallback for `GetNumTalentGroups`, `ItemRack.IsForever()`, and `PLAYER_TALENT_UPDATE` / `ACTIVE_COMBAT_CONFIG_CHANGED` handling in `ProcessingFrameOnEvent` covered by `forever-num-spec-groups-shim` & `forever-camelot-dual-spec` in `.tools/test_event_processors_lua.js`); live level 40+ Forever verification (`/etrace` + `/itemrack debug` + `/itemrack dump`) and checking Druid `Stance` event overlap remain required before marking `MisaKGO`'s report verified. `user_y1pi2j55nyv3bgrn` (`cat > bear > cat` blocked action) still awaits `/itemrack debug` + `/itemrack dump` on `beta16` / `beta17`.
 5. Quick-access Shift+Click anchored breakouts (#39 Part 1) & `/itemrack debug breakouts`: Implemented dedicated `ItemRackPinnedMenuFrame` (`MEDIUM` strata below `HIGH` hover `ItemRackMenuFrame`), `KeepMenuOpen` setting, `Shift+Left-Click` lock/unlock for slots `0..19` only, `/itemrack debug breakouts` live probe, and `gateEvents` blocker capture. Verified in `.tools/test_forever_combat_menu_lua.js` (`issue-39-pinned-breakout-and-debug`, 27 checks); live WoW client acceptance testing hover layering, frame dragging, TrinketMenu Left/Right swaps, and reload persistence remains required.
 

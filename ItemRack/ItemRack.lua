@@ -1149,6 +1149,7 @@ function ItemRack.OnPlayerLogin()
 	ItemRack.InitEventHandlers()
 	ItemRack.InitTimers()
 	ItemRack.InitCore()
+	if ItemRack.InitEquipmentManagerSync then ItemRack.InitEquipmentManagerSync() end
 	ItemRack.InitButtons()
 	ItemRack.InitEvents()
 	
@@ -6297,6 +6298,51 @@ function ItemRack.MenuOnHide(target)
 	end
 end
 
+-- Native pings read the hovered row's current model, not the equipped trinket
+-- or a cached item ID. Hover and pinned flyouts reuse buttons independently.
+function ItemRack.GetTrinketPingItemID(self)
+	if self.MenuViewKey then
+		local pinned = self.MenuViewKey == "pinned"
+		local slot, items
+		if pinned then
+			slot, items = ItemRack.pinnedMenuOpen, ItemRack.PinnedMenu
+		else
+			slot, items = ItemRack.menuOpen, ItemRack.Menu
+		end
+		if slot~=13 and slot~=14 then return nil end
+		local item = items and items[self:GetID()]
+		if not item or ItemRackUser.Sets[item] then return nil end
+		local itemID = tonumber(ItemRack.GetIRString(item,1))
+		return itemID and itemID>0 and itemID or nil
+	end
+	return GetInventoryItemID("player",self:GetID())
+end
+
+function ItemRack.TrinketPingGetTargetInfo(self)
+	return { itemID = ItemRack.GetTrinketPingItemID(self) }
+end
+
+function ItemRack.TrinketPingGetIsPingable(self)
+	return ItemRack.GetTrinketPingItemID(self) ~= nil
+end
+
+function ItemRack.TrinketPingGetAllowRadialWheel(self)
+	return false
+end
+
+function ItemRack.ConfigureTrinketPing(self,enabled)
+	-- C_PingSecure is SecureOnly and cannot be used as an addon capability check.
+	if not (C_Ping and C_Ping.SendMacroPing) then return end
+	if enabled then
+		self.GetIsPingable = ItemRack.TrinketPingGetIsPingable
+		self.GetAllowRadialWheel = ItemRack.TrinketPingGetAllowRadialWheel
+		self.GetTargetInfo = ItemRack.TrinketPingGetTargetInfo
+		self:SetAttribute("ping-receiver",true)
+	elseif self.GetTargetInfo == ItemRack.TrinketPingGetTargetInfo then
+		self:SetAttribute("ping-receiver",false)
+	end
+end
+
 function ItemRack.CreateMenuButton(idx,itemID,viewKey)
 	if itemID=="MENU" then return end
 	local isPinned = (viewKey == "pinned")
@@ -6322,6 +6368,7 @@ function ItemRack.CreateMenuButton(idx,itemID,viewKey)
 		ItemRack.SetFont(buttonName)
 	end
 	button.MenuViewKey = isPinned and "pinned" or "hover"
+	ItemRack.ConfigureTrinketPing(button,menuOpen==13 or menuOpen==14)
 	if itemID~=0 then
 		if ItemRackUser.Sets[itemID] then
 			_G[buttonName.."Icon"]:SetTexture(ItemRackUser.Sets[itemID].icon)
@@ -7317,6 +7364,7 @@ function ItemRack.UpdateCombatQueue()
 	for i in pairs(ItemRackUser.Buttons) do
 		queue = _G["ItemRackButton"..i.."Queue"]
 		id = ItemRack.CombatQueue[i] or ItemRack.GetPendingSetBindingDisplayID(i)
+		if ItemRack.SetQueuePausedIcon then ItemRack.SetQueuePausedIcon(i) end
 		if id then
 			queue:SetTexture(select(2,ItemRack.GetInfoByID(id)))
 			queue:SetAlpha(1)
@@ -9026,6 +9074,11 @@ function ItemRack.ShowDiagnosticPage(page)
 end
 
 function ItemRack.SlashHandler(arg1)
+	local integration = arg1 and (arg1:match("^integration%s+(.*)$") or (arg1 == "integration" and ""))
+	if integration then
+		ItemRack.IntegrationCommand(integration)
+		return
+	end
 	if arg1 and (arg1=="special" or arg1:match("^special%s")) and ItemRack.SpecialItems then
 		ItemRack.SpecialItems.Command(arg1)
 		return

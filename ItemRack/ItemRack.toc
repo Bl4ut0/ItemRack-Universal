@@ -27,5 +27,6 @@ ItemRack.xml
 ItemRackButtons.lua
 ItemRackButtons.xml
 ItemRackEquip.lua
+ItemRackIntegrations.lua
 ItemRackQueue.lua
 ItemRackEvents.lua
