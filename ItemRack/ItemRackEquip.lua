@@ -941,12 +941,14 @@ function ItemRack.GetLockedReason()
 end
 
 function ItemRack.LockChangedDuringSetSwap()
+	local setname = ItemRack.SetSwapping
+	if not setname then return end
 	if ItemRack.ActiveEquipmentTransaction then
 		ItemRack.ReconcileEquipmentTransaction("set_resume")
-		if ItemRack.ActiveEquipmentTransaction then return end
+		-- Completion callbacks can resume or finish the set before returning.
+		if ItemRack.ActiveEquipmentTransaction or ItemRack.SetSwapping ~= setname then return end
 	end
 	if not ItemRack.AnythingLocked() then
-		local setname = ItemRack.SetSwapping
 		local disableSound = ItemRack.SetSwappingDisableSound
 		local isAutomatic = ItemRack.SetSwappingIsAutomatic
 		ItemRack.Debug("API", "Locks cleared. Resuming interrupted swap list for:", setname)
