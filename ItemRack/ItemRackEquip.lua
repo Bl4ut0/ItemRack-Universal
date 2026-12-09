@@ -1059,6 +1059,8 @@ function ItemRack.FailSetSwap(setname, reason, abortCode)
 		end
 		set.oldset = history.oldset
 		ItemRackUser.CurrentSet = history.currentSet
+	end
+	if history then
 		ItemRack.PendingSetHistory[setname] = nil
 	end
 	ItemRack.Debug("Equip", "Set swap failed:", setname or "nil", reason or "unknown")
@@ -1173,6 +1175,11 @@ function ItemRack.IterateSwapList(setname, disableSound)
 	local swap = ItemRack.SwapList
 	if ItemRack.ActiveEquipmentTransaction then
 		return "pending"
+	end
+	if not set then
+		-- A paused swap may outlive the set it was started from.
+		ItemRack.FailSetSwap(setname, "set_missing", 4)
+		return "failed"
 	end
 
 	ItemRack.AbortSwap = nil

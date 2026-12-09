@@ -51,6 +51,40 @@ assert(#writes == 0, "safe sound suppression must not modify global SFX")
 );
 
 runCase(
+  'curseforge-missing-set-during-swap-resume',
+  `
+local cancelled, refreshed, messages = 0, 0, {}
+ItemRackUser = { Sets = { Removed = { equip = { [13] = 9001 } } } }
+ItemRack = {
+  SetSwapping = "Removed", SetSwappingDisableSound = true, SetSwappingIsAutomatic = true,
+  SetSwapTimeout = { Cancel = function() cancelled = cancelled + 1 end },
+  SwapList = { [13] = 9001 }, LockList = { [-2] = { [13] = 1 } },
+  SetConfirmedMoves = { Removed = {} }, PendingSetHistory = { Removed = {} },
+  Debug = function() end, AnythingLocked = function() return false end,
+  ClearLockList = function() ItemRack.LockList = {} end,
+  Print = function(message) table.insert(messages, message) end,
+  UpdateCurrentSet = function() refreshed = refreshed + 1 end,
+  GetBindOnEquipSetItems = function() return {} end,
+  MoveItem = function() error("a removed set must not move gear") end,
+  SubmitSetMoves = function() error("a removed set must not submit a transaction") end,
+  EndSetSwap = function() error("a removed set must not complete as a successful swap") end,
+}
+C_Timer = { After = function(_, callback) callback() end }
+`,
+  [extractFunction(equipFile, 'ItemRack.LockChangedDuringSetSwap'), failSetSwap, iterateSwapList],
+  `
+ItemRackUser.Sets.Removed = nil
+ItemRack.LockChangedDuringSetSwap()
+assert(not ItemRack.SetSwapping and not ItemRack.SetSwappingDisableSound and not ItemRack.SetSwappingIsAutomatic)
+assert(not ItemRack.SetSwapTimeout and cancelled == 1, "cancel the watchdog")
+assert(next(ItemRack.SwapList) == nil and next(ItemRack.LockList) == nil, "discard stale swap work")
+assert(not ItemRack.SetConfirmedMoves.Removed and not ItemRack.PendingSetHistory.Removed, "discard stale bookkeeping")
+assert(ItemRackUser.Sets.Removed == nil, "do not recreate the removed set")
+assert(refreshed == 1 and #messages == 1 and messages[1]:find("set_missing",1,true), "report an aborted swap once")
+`
+);
+
+runCase(
   'locked offhand sound safety',
   `
 ItemRack = {
