@@ -362,6 +362,18 @@ function ItemRackOpt.OnLoad(self)
 		{type="button",button=ItemRackOptResetEvents,label="Reset Events",tooltip="Restore default events or wipe all events to default settings."},
 		{type="button",button=ItemRackOptResetEverything,label="Reset Everything",tooltip="Wipe all settings, sets and events to restore mod to a default state.",combatlock=1},
 	}
+	if ItemRack.CanLinkEquipmentManager and ItemRack.CanLinkEquipmentManager() then
+		for i, opt in ipairs(ItemRackOpt.OptInfo) do
+			if opt.variable == "EnableEvents" then
+				table.insert(ItemRackOpt.OptInfo, i, {
+					type="check", optset=ItemRackUser, variable="AutoLinkEquipmentSets",
+					label="Auto-link Equipment Manager sets",
+					tooltip="Create a linked Blizzard set the first time you equip each saved ItemRack set. Existing Blizzard sets are kept. Use Sync in the Sets tab to manage a single set.",
+				})
+				break
+			end
+		end
+	end
 	if ItemRack.IsEngravingActive() then
 		for i,opt in ipairs(ItemRackOpt.OptInfo) do
 			if opt.variable == "CharacterSheetMenus" then
@@ -978,8 +990,43 @@ function ItemRackOpt.SaveSet()
 	ItemRack:FireItemRackEvent("ITEMRACK_SET_SAVED", setname)
 end
 
+function ItemRackOpt.UpdateEquipmentManagerButton(setname)
+	local button = ItemRackOptSetsEquipmentSync
+	if not button then return end
+	local available = ItemRack.CanLinkEquipmentManager and ItemRack.CanLinkEquipmentManager()
+	button:SetShown(available and true or false)
+	button:SetEnabled(available and ItemRackUser and ItemRackUser.Sets[setname] ~= nil or false)
+end
+
+function ItemRackOpt.OpenEquipmentManagerSync()
+	if not ItemRack.CanLinkEquipmentManager or not ItemRack.CanLinkEquipmentManager() then return end
+	local name = ItemRackOptSetsName:GetText()
+	local set = ItemRackUser.Sets[name]
+	if not set then return end
+	local link = set.EquipmentManagerLink
+	local function apply(action, data)
+		if data ~= set or ItemRackUser.Sets[name] ~= set or set.EquipmentManagerLink ~= link then return end
+		if action == "mirror" and ItemRackOpt.HasUnsavedSetChanges() then
+			ItemRack.Print("Save your ItemRack set before linking it.")
+			return
+		end
+		ItemRack.ManageEquipmentManagerLink(action, name)
+	end
+	StaticPopupDialogs.ITEMRACK_MANAGE_EQUIPMENT_SYNC = {
+		text = link and "%s is linked to Equipment Manager." or "Link %s to Equipment Manager? Wear the saved gear first.",
+		button1 = link and "Unlink" or "Link",
+		button2 = CLOSE or "Close",
+		button3 = link and "Review" or nil,
+		OnAccept = function(_, data) apply(link and "unlink" or "mirror", data) end,
+		OnAlt = function(_, data) apply("review", data) end,
+		timeout = 0, hideOnEscape = true,
+	}
+	StaticPopup_Show("ITEMRACK_MANAGE_EQUIPMENT_SYNC", name, nil, set)
+end
+
 function ItemRackOpt.ValidateSetButtons()
 	local setname = ItemRackOptSetsName:GetText()
+	if ItemRackOpt.UpdateEquipmentManagerButton then ItemRackOpt.UpdateEquipmentManagerButton(setname) end
 	ItemRackOptSetsSaveButton:Disable()
 	ItemRackOptSetsBindButton:Disable()
 	ItemRackOptSetsDeleteButton:Disable()

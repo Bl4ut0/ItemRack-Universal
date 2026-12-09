@@ -146,7 +146,74 @@ frame.callback(frame, "EQUIPMENT_SWAP_FINISHED", true, 0)
 assert(prompt and not adopted)
 StaticPopupDialogs.ITEMRACK_EQUIPMENT_MANAGER_SYNC.OnAccept(nil, prompt)
 assert(adopted == "Trial equip" and mirror.Queues == queues and writes == 2)
-command("unlink Trial equip", "unlinked")
-assert(not mirror.EquipmentManagerLink)
+command("unlink Trial equip", "sync disabled")
+assert(not mirror.EquipmentManagerLink and mirror.SkipEquipmentManagerAutoLink)
 print("equipment-manager-forever-linked-sync")
+
+-- The Sets button dispatches an explicit action for the exact selected set.
+ItemRackOpt = {}
+ItemRackOptSetsName = { GetText = function() return "Trial equip" end }
+ItemRackOpt.HasUnsavedSetChanges = function() return false end
+local shown, enabled
+ItemRackOptSetsEquipmentSync = {
+  SetShown = function(_, value) shown = value end,
+  SetEnabled = function(_, value) enabled = value end,
+}
+${extractFunction('ItemRackOptions/ItemRackOptions.lua', 'ItemRackOpt.UpdateEquipmentManagerButton')}
+${extractFunction('ItemRackOptions/ItemRackOptions.lua', 'ItemRackOpt.OpenEquipmentManagerSync')}
+ItemRack.IsForever = function() return false end
+ItemRackOpt.UpdateEquipmentManagerButton("Trial equip")
+assert(not shown and not enabled)
+ItemRack.IsForever = function() return true end
+ItemRackOpt.UpdateEquipmentManagerButton("missing")
+assert(shown and not enabled)
+ItemRackOpt.UpdateEquipmentManagerButton("Trial equip")
+assert(shown and enabled)
+ItemRackOpt.OpenEquipmentManagerSync()
+assert(prompt == mirror and StaticPopupDialogs.ITEMRACK_MANAGE_EQUIPMENT_SYNC.button1 == "Link")
+nativeID, worn[1] = nil, "44"
+local save = StaticPopupDialogs.ITEMRACK_MANAGE_EQUIPMENT_SYNC.OnAccept
+save(nil, {})
+assert(not nativeID, "a stale popup must not act on another set")
+save(nil, prompt)
+assert(mirror.EquipmentManagerLink and not mirror.SkipEquipmentManagerAutoLink)
+ItemRackOpt.OpenEquipmentManagerSync()
+assert(StaticPopupDialogs.ITEMRACK_MANAGE_EQUIPMENT_SYNC.button1 == "Unlink")
+StaticPopupDialogs.ITEMRACK_MANAGE_EQUIPMENT_SYNC.OnAccept(nil, prompt)
+assert(not mirror.EquipmentManagerLink and nativeID == 0)
+print("equipment-manager-sets-panel-link-and-unlink")
+
+-- All-set opt-in uses the actual successful set completion callback.
+${extractFunction('ItemRack/ItemRackEquip.lua', 'ItemRack.EndSetSwap')}
+ItemRack.Debug = function() end
+ItemRack.ClearLockList = function() end
+ItemRack.UpdateCombatQueue = function() end
+ItemRack.UpdateCurrentSet = function() end
+C_Timer = { After = function() end }
+local auto = { equip = { [1] = "44", [2] = 0 } }
+ItemRackUser.Sets["Trial equip"] = auto
+nativeID = nil
+ItemRack.EndSetSwap("Trial equip")
+assert(not nativeID, "automatic linking is off by default")
+ItemRackUser.AutoLinkEquipmentSets = "ON"
+worn[1] = "45"
+ItemRack.EndSetSwap("Trial equip")
+assert(not nativeID, "partial completion must not export the wrong gear")
+worn[1] = "44"
+ItemRack.EndSetSwap("Trial equip")
+assert(auto.EquipmentManagerLink and nativeID == 0)
+local before = writes
+ItemRack.EndSetSwap("Trial equip")
+assert(writes == before, "an unchanged set must not rewrite the native copy")
+auto.equip[1], worn[1] = "45", "44"
+ItemRack:FireItemRackEvent("ITEMRACK_SET_SAVED", "Trial equip")
+assert(writes == before, "defer a changed set until the target gear is worn")
+worn[1] = "45"
+ItemRack.EndSetSwap("Trial equip")
+assert(writes == before + 1 and nativeItem == 45, "equipping applies the saved edit")
+ItemRack.ManageEquipmentManagerLink("unlink", "Trial equip")
+nativeID = nil
+ItemRack.EndSetSwap("Trial equip")
+assert(not nativeID, "unlink opts a set out of auto-linking")
+print("equipment-manager-auto-links-after-set-completion")
 `);

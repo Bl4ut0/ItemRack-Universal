@@ -1470,6 +1470,9 @@ function ItemRack.EndSetSwap(setname)
 			ItemRackUser.Sets[setname].oldset = nil
 			C_Timer.After(0.5, ItemRack.UpdateCurrentSet)
 		end
+		if ItemRack.SyncEquippedSetToEquipmentManager then
+			ItemRack.SyncEquippedSetToEquipmentManager(setname)
+		end
 		if not isEventPlan and ItemRackOptFrame and ItemRackOptFrame:IsVisible() then
 			-- Only jump to the equipped set if the user isn't currently editing one
 			if not (ItemRackOptSubFrame2 and ItemRackOptSubFrame2:IsVisible() and ItemRackOpt.HasUnsavedSetChanges and ItemRackOpt.HasUnsavedSetChanges())

@@ -1666,6 +1666,17 @@
 						</PushedTexture>
 					</Button>
 
+					<Button name="ItemRackOptSetsEquipmentSync" inherits="ItemRackOptButtonTemplate" hidden="true" text="Sync">
+						<Size><AbsDimension x="51" y="19"/></Size>
+						<Anchors>
+							<Anchor point="TOPRIGHT" x="-8" y="-3"/>
+						</Anchors>
+						<Scripts>
+							<OnClick>ItemRackOpt.OpenEquipmentManagerSync()</OnClick>
+							<OnEnter>ItemRack.OnTooltip(self,"Equipment Manager","Link, unlink, or review changes for the selected saved set.")</OnEnter>
+						</Scripts>
+					</Button>
+
 					<EditBox name="ItemRackOptSetsName" letters="256" historyLines="0" autoFocus="false">
 						<Size>
 							<AbsDimension x="132" y="20"/>

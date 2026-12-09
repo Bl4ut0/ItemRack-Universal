@@ -514,6 +514,10 @@ Character Sheet:
 
 Sets, AutoQueue & Events:
 
+* Auto-link Equipment Manager sets [Forever; Character-specific; Fresh-profile
+  default: OFF] Creates a linked Blizzard copy when you save or equip an ItemRack
+  set with its saved gear worn. Existing Blizzard sets with the same name are
+  kept. Turning this option off stops creating new links.
 * Enable automatic events [Character-specific; Fresh-profile default: ON] Enables the
   character's configured automatic gear events. Individual events must also be
   enabled.
@@ -652,6 +656,8 @@ Set editor:
   enable the global event system.
 * Hide Set [Character-specific set property; Fresh-profile default: OFF] Omits
   the set from normal flyouts; hold Alt to include hidden sets.
+* Sync [Forever; selected set] Links, unlinks, or reviews Equipment Manager
+  changes. Unlinking keeps both copies and excludes the set from automatic linking.
 * Bind Key [Character-specific binding] Assigns the secure saved-set action used
   by combat-capable weapon hotkeys. A chat macro containing /itemrack equip is not the same action
   and cannot perform protected equipment changes in combat.

@@ -78,7 +78,9 @@ through the production slash handler. The cases cover import slot semantics and
 repeat safety, export collision and combat safeguards, exact worn item checks,
 ignored slot cleanup after failure, the outfit event with no payload, Forever-only
 initialization, linked outbound saves, and confirmed native edits and equips
-with the saved queues retained.
+with the saved queues retained. It also drives the Sets tab link dialog and the
+set completion callback to check opt-in, partial swaps, later synchronization,
+and per-set exclusions.
 Use the [live integration matrix](EQUIPMENT_INTEGRATION_PLAN.md#live-client-checks)
 for Blizzard's native behavior.
 

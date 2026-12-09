@@ -122,6 +122,8 @@ All 20 ItemRack equipment slots can be bound directly via the native WoW interfa
 | `/itemrack equip <set name>` | Equips the specified set |
 | `/itemrack toggle <set name>` | Toggles the specified set on/off |
 | `/itemrack toggle <set1>, <set2>` | Toggles between two sets |
+| Sets → Sync (Forever) | Link or unlink the selected saved set, or review incoming native edits |
+| Options → Auto-link Equipment Manager sets (Forever) | Opt in once to create mirrors as you save or equip sets with their saved gear worn. Turning it off stops creating new mirrors. |
 | `/itemrack integration list` | Lists Blizzard Equipment Manager set IDs and equipped status |
 | `/itemrack integration preview <ID>` | Previews an import with the number of included and unavailable slots |
 | `/itemrack integration import <ID>` | Copies the native set into ItemRack using base item IDs |

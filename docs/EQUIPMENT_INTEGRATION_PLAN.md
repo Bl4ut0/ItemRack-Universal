@@ -28,7 +28,9 @@ The most promising benefit is indirect: if ItemRack can safely mirror a set into
 | `export <ItemRack set>` | Create a new Blizzard set from the physically worn slots. Ignored slots remain outside the snapshot. Export requires the original slot positions and an idle character outside combat. Explicit ammo slots are outside the first export scope. |
 | `outfit`, `trace on`, `trace off` | Read the active outfit and optionally log active outfit changes in chat for this session. |
 
-The integration runs on Forever. Import and export create independent copies. To create a linked copy, equip the saved ItemRack set and run `/itemrack integration mirror <name>`. Subsequent ItemRack saves update that copy when the exact saved gear is worn and the native definition still matches the last accepted version. A name collision prevents creation. `unlink <name>` preserves both copies.
+The integration runs on Forever. Import and export create independent copies. To create a linked copy, equip the saved ItemRack set, open **Sets → Sync**, and click **Link**. To opt in once for the character, enable **Auto-link Equipment Manager sets** in Options. ItemRack creates a mirror as each set is saved or equipped with the saved gear worn. Turning the option off stops creating new mirrors. Existing links continue to sync until unlinked. **Unlink** preserves both copies and excludes that set from automatic linking.
+
+ItemRack updates a linked copy on save or equip when the saved gear is worn and the native definition still matches the last accepted version. A name collision prevents creation.
 
 A native definition edit asks before updating ItemRack and keeps its saved queues and other ItemRack metadata. `review <name>` reopens a pending definition change. A successful native equip of a linked set asks whether ItemRack should follow up with its queue context. Accepting uses the normal ItemRack set path. A renamed, missing, or unreadable mirror is left alone.
 

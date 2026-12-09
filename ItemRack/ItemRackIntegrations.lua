@@ -179,7 +179,7 @@ local function Export(name, linkNew, link)
 			return "Could not verify the Equipment Manager copy for " .. name .. "."
 		end
 		set.EquipmentManagerLink = { id = id, gear = native.equip, icon = native.icon }
-		return "Equipment Manager mirror saved for " .. name .. "."
+		return "Equipment Manager mirror saved for " .. name .. ".", true
 	end
 	return "Export requested for " .. name .. ". Check the Equipment Manager or run /itemrack integration list."
 end
@@ -189,13 +189,25 @@ local function LinkedSet(name)
 	return set, set and set.EquipmentManagerLink
 end
 
+function ItemRack.CanLinkEquipmentManager()
+	return ItemRack.IsForever() and C_EquipmentSet
+		and type(C_EquipmentSet.GetEquipmentSetID) == "function"
+		and type(C_EquipmentSet.CreateEquipmentSet) == "function"
+		and type(C_EquipmentSet.SaveEquipmentSet) == "function"
+end
+
+function ItemRack.SyncEquippedSetToEquipmentManager(name, report)
+	if not ItemRack.CanLinkEquipmentManager() or not ValidName(name) then return end
+	local set, link = LinkedSet(name)
+	if not set then return end
+	local create = ItemRackUser.AutoLinkEquipmentSets == "ON" and not set.SkipEquipmentManagerAutoLink
+	if not link and not create then return end
+	local message, saved = Export(name, not link, link)
+	if message and (report or saved) then ItemRack.Print(message) end
+end
+
 local function MirrorSavedSet(_, name, fromEquipmentManager)
-	if fromEquipmentManager then return end
-	local _, link = LinkedSet(name)
-	if link then
-		local message = Export(name, false, link)
-		if message then ItemRack.Print(message) end
-	end
+	if not fromEquipmentManager then ItemRack.SyncEquippedSetToEquipmentManager(name, true) end
 end
 
 local pending
@@ -237,6 +249,36 @@ local function PromptNativeChange(name, set, link, snapshot, activate)
 	local message = changed and "Update ItemRack set %s from Equipment Manager? Saved queues will be kept."
 		or "Use the ItemRack queue context for %s?"
 	StaticPopup_Show("ITEMRACK_EQUIPMENT_MANAGER_SYNC", message:format(name), nil, request)
+end
+
+function ItemRack.ManageEquipmentManagerLink(action, name)
+	if not ItemRack.CanLinkEquipmentManager() or not ValidName(name) then return end
+	local set, link = LinkedSet(name)
+	local message
+	if not set then
+		message = "Select a saved ItemRack set."
+	elseif action == "mirror" then
+		if link then
+			message = "That set already has an Equipment Manager mirror."
+		else
+			local saved
+			message, saved = Export(name, true)
+			if saved then set.SkipEquipmentManagerAutoLink = nil end
+		end
+	elseif action == "review" then
+		local native = link and NativeSnapshot(link.id)
+		if native and native.name == name and native.skipped == 0
+			and (native.icon ~= link.icon or not SameGear(native.equip, link.gear)) then
+			PromptNativeChange(name, set, link, native, false)
+		else
+			message = "No available Equipment Manager changes to review for that set."
+		end
+	elseif action == "unlink" then
+		set.EquipmentManagerLink = nil
+		set.SkipEquipmentManagerAutoLink = true
+		message = "Automatic Equipment Manager sync disabled for " .. name .. ". Both copies were kept."
+	end
+	if message then ItemRack.Print(message) end
 end
 
 local function ObserveNative(event, succeeded, id)
@@ -325,22 +367,8 @@ function ItemRack.IntegrationCommand(input)
 		message = id and Import(id, command == "preview") or "Run /itemrack integration list to find the native set ID."
 	elseif command == "export" then
 		message = Export(argument)
-	elseif command == "mirror" then
-		local set, link = LinkedSet(argument)
-		message = link and "That set already has an Equipment Manager mirror." or Export(argument, true)
-	elseif command == "review" then
-		local set, link = LinkedSet(argument)
-		local native = link and NativeSnapshot(link.id)
-		if native and native.name == argument and native.skipped == 0
-			and (native.icon ~= link.icon or not SameGear(native.equip, link.gear)) then
-			PromptNativeChange(argument, set, link, native, false)
-		else
-			message = "No available Equipment Manager changes to review for that set."
-		end
-	elseif command == "unlink" then
-		local set, link = LinkedSet(argument)
-		if link then set.EquipmentManagerLink = nil end
-		message = link and "Equipment Manager mirror unlinked." or "No Equipment Manager mirror to unlink."
+	elseif command == "mirror" or command == "review" or command == "unlink" then
+		ItemRack.ManageEquipmentManagerLink(command, argument)
 	elseif command == "outfit" then
 		message = OutfitStatus()
 	elseif command == "trace" and (argument == "on" or argument == "off") then
