@@ -4,6 +4,7 @@ All notable changes to the TBC Anniversary port of ItemRack will be documented i
 
 ## [Development]
 ### New Features
+- **Smart equip slash command**: Use `/itemrack smartequip <set name>` for the normal set-menu action, including withdrawal or deposit at the bank and the saved Equip Toggle setting elsewhere.
 - **WoW Forever Biome & Dual-State Event Support**: Added `ItemRackBiomesForever.lua` (Forever-only, zero overhead on Era/TBC) with `GetActiveBiomes()` / `HasBiomeMatch()` supporting `C_Biome.GetActiveBiomes()` plus curated multi-tag zone/subzone mappings (`Swamp`, `Haunted`, `Wasteland`, `Desert`, `Snow`, `Mountainous`, `Forest`, `Grassland`, `City`, `Stronghold`, `Underground`). Added `Biome` and event-driven `DualState` (`RequiresAll`) event types in `ItemRackEvents.lua` (e.g., *The Desert Rose* `274648` requiring `Desert` biome + `Mounted`, or `City` + `OutOfCombatOnly` social sets) without per-second polling.
 
 ### Bug Fixes & Improvements
