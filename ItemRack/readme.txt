@@ -312,6 +312,11 @@ SLASH COMMANDS
 /itemrack equip <set name>
   Equip a saved set.
 
+/itemrack smartequip <set name>
+  Use the normal set-menu action. At an open bank, withdraw banked gear
+  if the set needs it or deposit the set otherwise. Away from the bank,
+  honor Equip Toggle.
+
 /itemrack toggle <set name>
   Equip or unequip a saved set.
 

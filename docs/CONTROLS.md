@@ -120,6 +120,7 @@ All 20 ItemRack equipment slots can be bound directly via the native WoW interfa
 | `/itemrack debug chat` | Toggles printing the diagnostic traces to the main chat window |
 | `/itemrack dump` | Retrieves the session Event logs & active SV data into a copyable UI |
 | `/itemrack equip <set name>` | Equips the specified set |
+| `/itemrack smartequip <set name>` | Uses the normal set-menu action. At an open bank, withdraws the set if a needed item is banked or deposits the set otherwise. Away from the bank, honors Equip Toggle. |
 | `/itemrack toggle <set name>` | Toggles the specified set on/off |
 | `/itemrack toggle <set1>, <set2>` | Toggles between two sets |
 | Sets → Sync (Forever) | Link or unlink the selected saved set, or review incoming native edits |

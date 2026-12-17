@@ -546,3 +546,67 @@ assert(reconciles == 1,
 checks += 4;
 
 console.log(`[SET BINDING LUA] ${checks} intent, containment, and reconciliation checks passed.`);
+
+const smartEquip = extractFunction(coreFile, 'ItemRack.SmartEquipSet');
+const slashHandler = extractFunction(coreFile, 'ItemRack.SlashHandler');
+const menuOnClick = extractFunction(coreFile, 'ItemRack.MenuOnClick');
+
+runLua(String.raw`
+local calls = {}
+local function record(action, setname)
+    calls[#calls + 1] = action .. ":" .. setname
+end
+ItemRack = { BankOpen = 1, Menu = { "Raid Set" }, menuOpen = 20 }
+ItemRackSettings = {}
+ItemRackUser = { Sets = { ["Raid Set"] = {} } }
+ItemRackMenuFrame = { Hide = function() end }
+local missing, shift = 1, false
+function ItemRack.MissingItems() return missing end
+function ItemRack.GetBankedSet(name) record("withdraw", name) end
+function ItemRack.PutBankedSet(name) record("deposit", name) end
+function ItemRack.EquipSet(name) record("equip", name) end
+function ItemRack.ToggleSet(name) record("toggle", name) end
+function ItemRack.Print(message) calls[#calls + 1] = message end
+function ItemRack.Debug() end
+function ItemRack.ClearLockList() end
+function ItemRack.StopTimer() end
+function IsShiftKeyDown() return shift end
+function IsAltKeyDown() return false end
+function InCombatLockdown() return false end
+
+${smartEquip}
+${slashHandler}
+${menuOnClick}
+
+local button = {
+    SetChecked = function() end,
+    GetName = function() return "ItemRackMenu1" end,
+    GetID = function() return 1 end,
+}
+ItemRack.SlashHandler("equip Raid Set")
+ItemRack.SlashHandler("smartequip Raid Set")
+ItemRack.MenuOnClick(button, "LeftButton")
+assert(calls[1] == "equip:Raid Set" and calls[2] == "withdraw:Raid Set" and calls[3] == calls[2])
+
+missing = nil
+ItemRack.SlashHandler("smartEquip Raid Set")
+ItemRack.MenuOnClick(button, "LeftButton")
+assert(calls[4] == "deposit:Raid Set" and calls[5] == calls[4])
+
+shift = true
+ItemRack.MenuOnClick(button, "LeftButton")
+assert(calls[6] == "equip:Raid Set", "Shift-click must still equip directly")
+
+ItemRack.BankOpen = nil
+ItemRack.SlashHandler("smartequip Raid Set")
+assert(calls[7] == "equip:Raid Set")
+ItemRackSettings.EquipToggle = "ON"
+ItemRack.SlashHandler("smartequip Raid Set")
+ItemRack.SlashHandler("equip Raid Set")
+assert(calls[8] == "toggle:Raid Set" and calls[9] == "equip:Raid Set")
+
+ItemRack.SlashHandler("smartequip")
+ItemRack.SlashHandler("smartequip Absent Set")
+assert(calls[10]:match("^Usage:") and calls[11]:match("not found"))
+assert(#calls == 11)
+`, 'smartequip-matches-set-menu-without-changing-equip');

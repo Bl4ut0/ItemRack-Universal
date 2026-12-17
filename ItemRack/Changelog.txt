@@ -8,6 +8,7 @@ __ Development __
 - Keybind text bounds: constrained HotKey text to button width with wordWrap="false" (adapting to button scale) and shortened SHIFT-/CTRL-/ALT- prefixes to s-/c-/a- in KeyBindingsChanged.
 - Set menu from a data broker button: no longer closes itself a moment after opening when the button has no frame name (e.g. an EllesmereUI data bar block).
 - Cooldown number font (#19): choose the font for large cooldown numbers from Friz Quadrata, Arial Narrow, Morpheus or Skurri.
+- Smart equip: /itemrack smartequip <set name> follows the normal set-menu action, including bank transfers.
 
 - Native trinket pings: hover an equipped-trinket button or a trinket inside a normal/pinned flyout and use your normal ping key on supported clients (including Forever/Camelot). No extra keybind or setting is needed.
 __ New in 4.60 - By Bl4ut0 __

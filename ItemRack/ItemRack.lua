@@ -6561,20 +6561,10 @@ function ItemRack.MenuOnClick(self,button)
 			end
 		end
 	elseif menuOpen==20 then
-		if ItemRack.BankOpen then
-			if IsShiftKeyDown() then
-				ItemRack.EquipSet(item)
-			else
-				if ItemRack.MissingItems(item)==1 then
-					ItemRack.GetBankedSet(item)
-				else
-					ItemRack.PutBankedSet(item)
-				end
-			end
-		elseif ItemRackSettings.EquipToggle=="ON" then
-			ItemRack.ToggleSet(item)
-		else
+		if ItemRack.BankOpen and IsShiftKeyDown() then
 			ItemRack.EquipSet(item)
+		else
+			ItemRack.SmartEquipSet(item)
 		end
 		if not isPinned and (not ItemRack.BankOpen or IsShiftKeyDown()) then
 			if ItemRack.RecordBreakoutEvent then
@@ -9092,6 +9082,21 @@ function ItemRack.SlashHandler(arg1)
 		ItemRack.IntegrationCommand(integration)
 		return
 	end
+	local command, setname
+	if arg1 then
+		command, setname = arg1:match("^%s*(%S+)%s*(.-)%s*$")
+	end
+	if command and command:lower() == "smartequip" then
+		if setname == "" then
+			ItemRack.Print("Usage: /itemrack smartequip set name")
+		elseif not ItemRackUser.Sets[setname] then
+			ItemRack.Print("Set '"..setname.."' not found.")
+		else
+			ItemRack.SmartEquipSet(setname)
+		end
+		return
+	end
+
 	if arg1 and (arg1=="special" or arg1:match("^special%s")) and ItemRack.SpecialItems then
 		ItemRack.SpecialItems.Command(arg1)
 		return
@@ -9640,6 +9645,7 @@ function ItemRack.SlashHandler(arg1)
 		ItemRack.Print("/itemrack dump [full|tooltips] : copy recent/all diagnostics, or only the tooltip capture.")
 		ItemRack.Print("/itemrack opt : summons options window.")
 		ItemRack.Print("/itemrack equip set name : equip set 'set name'.")
+		ItemRack.Print("/itemrack smartequip set name : use the normal set menu action, including bank transfers.")
 		ItemRack.Print("/itemrack toggle set name[, second set] : toggles set 'set name'.")
 		ItemRack.Print("/itemrack hold <slot 0-19> [itemID] : sets manual queue hold for a slot.")
 		ItemRack.Print("/itemrack unhold <slot 0-19> : clears manual queue hold for a slot.")
@@ -9653,6 +9659,21 @@ function ItemRack.SlashHandler(arg1)
 end
 
 --[[ Bank Support ]]
+
+-- Shared by normal set menu clicks and the smartequip slash command.
+function ItemRack.SmartEquipSet(setname)
+	if ItemRack.BankOpen then
+		if ItemRack.MissingItems(setname) == 1 then
+			ItemRack.GetBankedSet(setname)
+		else
+			ItemRack.PutBankedSet(setname)
+		end
+	elseif ItemRackSettings.EquipToggle == "ON" then
+		ItemRack.ToggleSet(setname)
+	else
+		ItemRack.EquipSet(setname)
+	end
+end
 
 -- returns 1 if the set has a banked item, 0 if there is an item missing entirely, nil if item is on person
 function ItemRack.MissingItems(setname)
