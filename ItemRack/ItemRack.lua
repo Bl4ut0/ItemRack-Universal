@@ -617,7 +617,7 @@ ItemRack.CooldownProxies = {} -- compatibility overrides; built-in rules are cli
 ItemRack.Menu = {}
 ItemRack.PinnedMenu = {}
 ItemRack.MenuSnapshots = {}
-ItemRack.LockList = {} -- index -2 to 11, flag whether item is tagged already for swap
+ItemRack.LockList = {} -- reservations by container ID and slot, with -2 for equipped items
 -- Bank containers to scan. Forever (retail-style character bank tabs; TOC 16001 also
 -- falls in the Classic TOC range, so it is checked first) uses bank tabs 6-14, where tab 6 is
 -- the main bank. Classic/BCC/Wrath/Cata use container -1 plus bank bags.
@@ -631,6 +631,15 @@ function ItemRack.ResolveBankSlots()
 	end
 end
 ItemRack.BankSlots = ItemRack.ResolveBankSlots()
+
+local function InitializeLockList()
+	for i=-2,11 do
+		ItemRack.LockList[i] = {}
+	end
+	for _,bag in ipairs(ItemRack.BankSlots or {}) do
+		ItemRack.LockList[bag] = ItemRack.LockList[bag] or {}
+	end
+end
 ItemRack.KnownItems = {} -- cache of known item locations for fast lookup
 
 ItemRack.SlotInfo = {
@@ -2957,9 +2966,7 @@ function ItemRack.InitCore()
 	ItemRack.CreateTimer("LocksChanged",ItemRack.LocksChanged,.2)
 	ItemRack.CreateTimer("DelayedCombatQueue",ItemRack.DelayedCombatQueue,.1)
 
-	for i=-2,11 do
-		ItemRack.LockList[i] = {}
-	end
+	InitializeLockList()
 
 	if UseInventoryItem then hooksecurefunc("UseInventoryItem",ItemRack.newUseInventoryItem) end
 	if UseAction then hooksecurefunc("UseAction",ItemRack.newUseAction) end
@@ -4183,9 +4190,9 @@ function ItemRack.ValidBag(bagid)
 end
 
 function ItemRack.ClearLockList() -- this function is called very frequently, such as every time you click a set popup button to change the current set, AS WELL as when the actual set change takes place, and will call PopulateKnownItems in order to re-build the cache of current item locations and their itemstrings
-	for i=-2,11 do
-		for j in pairs(ItemRack.LockList[i]) do
-			ItemRack.LockList[i][j] = nil
+	for _,slots in pairs(ItemRack.LockList) do
+		for slot in pairs(slots) do
+			slots[slot] = nil
 		end
 	end
 	if ItemRack.LocksHaveChanged then

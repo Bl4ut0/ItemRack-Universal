@@ -11,6 +11,7 @@ All notable changes to the TBC Anniversary port of ItemRack will be documented i
 ### Bug Fixes & Improvements
 - **Interrupted set swaps**: If a set is no longer available when its swap resumes, ItemRack cancels that swap cleanly instead of repeating a Lua error.
 - **Swimming gear restore (#47)**: Swimming no longer remembers temporary riding gear as the land gear when the dismount swap is still settling.
+- **Forever banked set swaps**: Initialize and clear reservations for every bank tab so equipping a set with items stored in tabs 12–14 no longer throws a Lua error.
 - **Keybind text bounds & modifier shortening**: Constrained `$parentHotKey` in `ItemRackButtons.xml` to `TOPLEFT`–`TOPRIGHT` with `wordWrap="false"` (adapting to button scale) and abbreviated `SHIFT-` / `CTRL-` / `ALT-` to `s-` / `c-` / `a-` in `ItemRack.KeyBindingsChanged` so enabled keybind labels stay inside button bounds.
 - **Cooldown number font (#19)**: A new "Large number font" option picks the font used for large cooldown numbers: Friz Quadrata (default), Arial Narrow, Morpheus or Skurri. Click the button to cycle. Small numbers are unchanged.
 
