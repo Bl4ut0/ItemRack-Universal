@@ -81,3 +81,48 @@ local c = ItemRack.ResolveBankSlots()
 assert(has(c, -1) and has(c, 5), "Classic must keep container -1 and bank bags")
 `, 'bank-slots-by-client');
 console.log('test_bank_slot_lua: client bank lists passed');
+
+const reservationFunctions = [
+  'ItemRack.ResolveBankSlots',
+  'InitializeLockList',
+  'ItemRack.FindItem',
+  'ItemRack.FindInBank',
+  'ItemRack.ClearLockList',
+].map((name) => extractFunction(file, name)).join('\n');
+const preflight = extractFunction('ItemRack/ItemRackEquip.lua', 'ItemRack.PreflightSetSwap');
+
+runLua(String.raw`
+ItemRack = { BankOpen = 1, LockList = {}, KnownItems = {} }
+ItemRackUser = { Sets = { Raid = { equip = { [13] = "226986:variant" } } } }
+function ItemRack.IsForever() return true end
+function ItemRack.UpdateIRString(id) return id end
+function ItemRack.HasRuneID() return false end
+function ItemRack.ValidBag(bag) return bag == 13 or bag == 14 end
+function ItemRack.GetID(bag, slot)
+    if (bag == 13 and slot == 5) or (bag == 14 and slot == 1) then return "226986:variant" end
+    return 0
+end
+function ItemRack.MatchesStoredItemFields(expected, actual) return expected == actual end
+ItemRack.MatchesStoredItemID = ItemRack.MatchesStoredItemFields
+ItemRack.SameID = ItemRack.MatchesStoredItemFields
+function GetContainerNumSlots(bag) return bag == 13 and 5 or (bag == 14 and 1 or 0) end
+mod = math.fmod
+
+${reservationFunctions}
+${preflight}
+
+ItemRack.BankSlots = ItemRack.ResolveBankSlots()
+InitializeLockList()
+local swap, reason, missing = ItemRack.PreflightSetSwap("Raid")
+assert(swap[13] == "226986:variant" and not reason and #missing == 0,
+    "set preflight must find the exact item in Forever bank container 13")
+
+ItemRack.KnownItems["226986:variant"] = 1305
+local _, bag, slot = ItemRack.FindItem("226986:variant", 1, true)
+assert(bag == 13 and slot == 5, "cached bank locations must be reservable")
+bag, slot = ItemRack.FindInBank("226986:variant", 1, true)
+assert(bag == 14 and slot == 1, "a second lookup must skip the reserved copy")
+ItemRack.ClearLockList()
+assert(not next(ItemRack.LockList[13]) and not next(ItemRack.LockList[14]),
+    "clearing reservations must also clear the higher bank tabs")
+`, 'forever-bank-tab-set-swap-reservations');
