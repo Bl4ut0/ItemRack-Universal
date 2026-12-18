@@ -4770,6 +4770,7 @@ function ItemRack.DockWindows(menuDock,relativeTo,mainDock,menuOrient,movable,ta
 		ItemRack.menuDock = menuDock
 		ItemRack.menuOrient = menuOrient
 		ItemRack.menuMovable = movable
+		ItemRack.menuDockFrame = relativeTo -- the dock frame itself, named or not (a data broker bar's button often has no name)
 		if name then
 			ItemRack.menuDockedTo = name
 			ItemRack.MenuMouseoverFrames[name] = 1 -- add frame to mouseover candidates
@@ -6273,6 +6274,11 @@ function ItemRack.MenuMouseover()
 	end
 	if SafeMouseIsOver(ItemRackMenuFrame, 16, -16, -16, 16) or IsShiftKeyDown() or (frame and frameName and frameVisible and IRmouseOverFrame) then
 		return -- keep menu open if mouse over menu, shift is down or mouse is immediately over a mouseover frame
+	end
+	local dock = ItemRack.menuDockFrame -- keep menu open over the frame it docked to, even an unnamed one that
+	if dock and dock ~= ItemRackMenuFrame and type(dock.IsVisible) == "function" and dock:IsVisible() -- never got
+	and SafeMouseIsOver(dock, 8, -8, -8, 8) then -- into MenuMouseoverFrames by name
+		return
 	end
 	for i in pairs(ItemRack.MenuMouseoverFrames) do
 		if i ~= "PaperDollFrame" or ItemRackSettings.CharacterSheetMenus == "ON" then

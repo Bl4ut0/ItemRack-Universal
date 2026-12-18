@@ -8,6 +8,7 @@ All notable changes to the TBC Anniversary port of ItemRack will be documented i
 
 ### Bug Fixes & Improvements
 - **Keybind text bounds & modifier shortening**: Constrained `$parentHotKey` in `ItemRackButtons.xml` to `TOPLEFT`–`TOPRIGHT` with `wordWrap="false"` (adapting to button scale) and abbreviated `SHIFT-` / `CTRL-` / `ALT-` to `s-` / `c-` / `a-` in `ItemRack.KeyBindingsChanged` so enabled keybind labels stay inside button bounds.
+- **Set menu on an unnamed dock frame**: The set menu opened from a data broker button (e.g. an EllesmereUI data bar block) no longer closes itself a quarter second later. `ItemRack.MenuMouseover` kept the menu open only over frames registered in `MenuMouseoverFrames` by global name, and such buttons have none; `DockWindows` now keeps the dock frame itself (`ItemRack.menuDockFrame`) and the menu stays open while the mouse is over it.
 - **Cooldown number font (#19)**: A new "Large number font" option picks the font used for large cooldown numbers: Friz Quadrata (default), Arial Narrow, Morpheus or Skurri. Click the button to cycle. Small numbers are unchanged.
 
 
