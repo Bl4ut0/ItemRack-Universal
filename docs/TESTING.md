@@ -1357,3 +1357,29 @@ When adding a reported failure, keep both layers when relevant:
    or transaction ordering contributed to the failure.
 3. Assert the terminal state, not only that an API call was submitted.
 4. Preserve unknown SavedVariables fields and verify reruns are idempotent.
+
+### Equipment Manager Sync catalog
+
+The multi-page selection and link conflict, editor and unsaved changes, and
+serialized batch export cases in `.tools/test_equipment_integrations_lua.js`
+cover both catalogs, retained queues, reused native IDs, cancellation and delayed
+completion. In Forever, repeat with more than nine sets, verify the selected
+counts and layout, edit and save a new set, and check native writes, final worn
+gear and link persistence after a reload.
+
+The `equipment-manager-two-catalog-import-and-sync` regression in
+`.tools/test_equipment_integrations_lua.js` opens Sync without a set selected
+in the editor, selects a Blizzard row, imports and links its native ID, refuses
+a repeat import, and unlinks without deleting either copy. The Lua harness
+models the frame API. Live Forever rendering, native set enumeration, and
+both transfer directions still need client verification.
+
+The Forever screenshots show a same-name Fish collision, unsupported slot
+messages, and a slot 15 mismatch. The
+`equipment-manager-transfer-after-equip-and-safe-existing-link` case exercises
+the production completion callback, requires zero native writes before gear
+matches, skips ItemRack ammo slot 0 for native transfers, links matching copies
+without writing, refuses conflicting copies, and refreshes a visible catalog
+after a native deletion. The screenshots do not identify the exact unsupported
+slot or the underlying worn and saved item identities. Repeat both transfers
+and the Fish link in Forever to confirm client behavior.

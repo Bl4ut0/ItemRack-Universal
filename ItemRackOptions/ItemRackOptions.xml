@@ -1673,7 +1673,7 @@
 						</Anchors>
 						<Scripts>
 							<OnClick>ItemRackOpt.OpenEquipmentManagerSync()</OnClick>
-							<OnEnter>ItemRack.OnTooltip(self,"Equipment Manager","Link, unlink, or review changes for the selected saved set.")</OnEnter>
+							<OnEnter>ItemRack.OnTooltip(self,"Equipment Manager","Create or edit a set, select multiple sets to copy or link, or review linked changes.")</OnEnter>
 						</Scripts>
 					</Button>
 

@@ -1,4 +1,7 @@
 __ Development __
+- Forever Sync can import, export, link or unlink multiple sets across pages. Use New Set or Edit Set to open the set editor.
+- Sync refreshes both lists while open, equips gear before export when needed, and links matching existing copies.
+- Equipment Manager Sync now lists both catalogs and supports Import & Sync from a Blizzard set.
 - Interrupted set swaps: cancel cleanly if a set is no longer available when the swap resumes, instead of repeating a Lua error.
 - Swimming gear restore (#47): keep the normal gear as the restore target when swimming starts before dismount gear finishes swapping.
 - Forever Equipment Manager: mirror a worn ItemRack set and confirm incoming changes or follow up with linked ItemRack queues after a native equip. Use Sets > Sync for one set, or turn on Auto-link Equipment Manager sets in Options.

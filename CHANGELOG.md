@@ -3,8 +3,10 @@
 All notable changes to the TBC Anniversary port of ItemRack will be documented in this file.
 
 ## [Development]
+
 ### New Features
-- **Forever Equipment Manager**: Import and export equipment sets, mirror a worn ItemRack set, and confirm incoming changes or use the linked ItemRack queues after a native equip. Use **Sets → Sync** for one set or enable **Auto-link Equipment Manager sets** to create mirrors as you equip saved sets.
+- **Forever Equipment Manager** lets you select sets across pages in **Sets → Sync** to import, export, link or unlink them together. Matching copies can be linked without overwriting gear. Exports equip saved gear as needed. Both lists refresh while open.
+- Open the set editor from Sync to create or adjust a set, review incoming changes individually, or enable **Auto-link Equipment Manager sets** to create mirrors as you equip saved sets. Native equips can use linked ItemRack queues.
 - **Queue pause (#40)**: Pauses survive reload and logout, and the queue icon turns red while a pause applies.
 - **Smart equip slash command**: Use `/itemrack smartequip <set name>` for the normal set-menu action, including withdrawal or deposit at the bank and the saved Equip Toggle setting elsewhere.
 - **WoW Forever Biome & Dual-State Event Support**: Added `ItemRackBiomesForever.lua` (Forever-only, zero overhead on Era/TBC) with `GetActiveBiomes()` / `HasBiomeMatch()` supporting `C_Biome.GetActiveBiomes()` plus curated multi-tag zone/subzone mappings (`Swamp`, `Haunted`, `Wasteland`, `Desert`, `Snow`, `Mountainous`, `Forest`, `Grassland`, `City`, `Stronghold`, `Underground`). Added `Biome` and event-driven `DualState` (`RequiresAll`) event types in `ItemRackEvents.lua` (e.g., *The Desert Rose* `274648` requiring `Desert` biome + `Mounted`, or `City` + `OutOfCombatOnly` social sets) without per-second polling.

@@ -990,38 +990,231 @@ function ItemRackOpt.SaveSet()
 	ItemRack:FireItemRackEvent("ITEMRACK_SET_SAVED", setname)
 end
 
-function ItemRackOpt.UpdateEquipmentManagerButton(setname)
+function ItemRackOpt.UpdateEquipmentManagerButton()
 	local button = ItemRackOptSetsEquipmentSync
 	if not button then return end
 	local available = ItemRack.CanLinkEquipmentManager and ItemRack.CanLinkEquipmentManager()
 	button:SetShown(available and true or false)
-	button:SetEnabled(available and ItemRackUser and ItemRackUser.Sets[setname] ~= nil or false)
+	button:SetEnabled(available and true or false)
 end
 
 function ItemRackOpt.OpenEquipmentManagerSync()
 	if not ItemRack.CanLinkEquipmentManager or not ItemRack.CanLinkEquipmentManager() then return end
-	local name = ItemRackOptSetsName:GetText()
-	local set = ItemRackUser.Sets[name]
-	if not set then return end
-	local link = set.EquipmentManagerLink
-	local function apply(action, data)
-		if data ~= set or ItemRackUser.Sets[name] ~= set or set.EquipmentManagerLink ~= link then return end
-		if action == "mirror" and ItemRackOpt.HasUnsavedSetChanges() then
-			ItemRack.Print("Save your ItemRack set before linking it.")
+	local frame = ItemRackOpt.EquipmentManagerWindow
+	if frame then frame:Show(); frame:Refresh(); return end
+	frame = CreateFrame("Frame", "ItemRackEquipmentManagerWindow", UIParent, "BackdropTemplate")
+	ItemRackOpt.EquipmentManagerWindow = frame
+	frame:SetSize(660, 449)
+	frame:SetPoint("CENTER")
+	frame:SetFrameStrata("DIALOG")
+	frame:EnableMouse(true)
+	frame:SetMovable(true)
+	frame:RegisterForDrag("LeftButton")
+	frame:SetScript("OnDragStart", frame.StartMoving)
+	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+	frame:SetBackdrop({ bgFile="Interface\\DialogFrame\\UI-DialogBox-Background",
+		edgeFile="Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize=24,
+		insets={ left=6, right=6, top=6, bottom=6 } })
+	table.insert(UISpecialFrames, frame:GetName())
+	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+	close:SetPoint("TOPRIGHT", -5, -5)
+
+	local function label(value, x, y, font)
+		local text = frame:CreateFontString(nil, "OVERLAY", font or "GameFontNormal")
+		text:SetPoint("TOPLEFT", x, y)
+		text:SetText(value)
+		return text
+	end
+	local function button(value, x, y, width, callback)
+		local control = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+		control:SetSize(width, 24)
+		control:SetPoint("TOPLEFT", x, y)
+		control:SetText(value)
+		control:SetScript("OnClick", callback)
+		return control
+	end
+	label("Equipment Manager Sync", 22, -18, "GameFontHighlightLarge")
+	label("ItemRack sets", 22, -55)
+	label("Blizzard sets", 342, -55)
+	local status = label("Click rows to select multiple sets. Export equips saved gear and leaves the last outfit worn.", 22, -402, "GameFontHighlightSmall")
+	status:SetWidth(615)
+	status:SetJustifyH("LEFT")
+	local left = { selected={}, offset=0, rows={} }
+	local right = { selected={}, offset=0, rows={} }
+	local name = ItemRackOptSetsName and ItemRackOptSetsName:GetText()
+	if name and name ~= "" then left.selected[name] = name end
+	local actions, running, cancelled = {}, false, false
+	frame:SetScript("OnHide", function() cancelled = true end)
+	local function openEditor(key)
+		if ItemRackOpt.SpecDirty or ItemRackOpt.SetModified or ItemRackOpt.HasUnsavedSetChanges() then
+			status:SetText("Save your ItemRack changes before continuing.")
 			return
 		end
-		ItemRack.ManageEquipmentManagerLink(action, name)
+		if key then
+			ItemRackOpt.ChangeEditingSet(key)
+		else
+			ItemRackOpt.SelectedSet, ItemRackOpt.QueueEditingSet = nil, nil
+			ItemRackOpt.selectedIcon, ItemRackOpt.selectedIconIndex = 134400, nil
+			ItemRackOptSetsName:SetText("")
+			for slot=0,19 do
+				ItemRackOpt.Inv[slot].id = ItemRack.GetID(slot)
+				ItemRackOpt.Inv[slot].selected = nil
+				if ItemRackOpt.HoldInv and ItemRackOpt.HoldInv[slot] then
+					ItemRackOpt.HoldInv[slot].id = ItemRackOpt.Inv[slot].id
+					ItemRackOpt.HoldInv[slot].selected = nil
+				end
+			end
+			ItemRackOpt.UpdateInv()
+			ItemRackOptSetsName:SetFocus()
+		end
+		frame:Hide()
 	end
-	StaticPopupDialogs.ITEMRACK_MANAGE_EQUIPMENT_SYNC = {
-		text = link and "%s is linked to Equipment Manager." or "Link %s to Equipment Manager? Wear the saved gear first.",
-		button1 = link and "Unlink" or "Link",
-		button2 = CLOSE or "Close",
-		button3 = link and "Review" or nil,
-		OnAccept = function(_, data) apply(link and "unlink" or "mirror", data) end,
-		OnAlt = function(_, data) apply("review", data) end,
-		timeout = 0, hideOnEscape = true,
-	}
-	StaticPopup_Show("ITEMRACK_MANAGE_EQUIPMENT_SYNC", name, nil, set)
+	local newSet = button("New Set", 490, -16, 110, function()
+		if not running then openEditor() end
+	end)
+	local function action(command, side)
+		if running then return end
+		frame:Refresh()
+		local entries = side.chosen
+		if #entries == 0 then status:SetText("Select at least one set first."); return end
+		local editing = ItemRackOptSetsName and ItemRackOptSetsName:GetText()
+		for _, entry in ipairs(entries) do
+			if editing == entry.name and ItemRackOpt.HasUnsavedSetChanges() then
+				status:SetText("Save your ItemRack changes before continuing.")
+				return
+			end
+		end
+		if command == "edit" or command == "review" then
+			if #entries ~= 1 then status:SetText("Select exactly one ItemRack set."); return end
+			if command == "edit" then
+				openEditor(entries[1].key)
+			else
+				status:SetText(ItemRack.ManageEquipmentManagerLink("review", entries[1].key) or "Review the confirmation prompt.")
+			end
+			return
+		end
+		running, cancelled = true, false
+		frame:Refresh()
+		local last
+		local function progress(entry, message, success, index, waiting)
+			last = message
+			if success then side.selected[entry.key] = nil end
+			if not waiting and #entries > 1 and not (command == "unlink" and success) then
+				ItemRack.Print(entry.name .. ": " .. message)
+			end
+			status:SetText(("%d/%d  %s"):format(index, #entries, message))
+		end
+		ItemRack.RunEquipmentManagerBatch(command, entries, progress, function(count)
+			running = false
+			status:SetText(#entries == 1 and last or
+				("%d of %d accepted. Skipped sets remain selected. See chat for details."):format(count, #entries))
+			frame:Refresh()
+		end, function() return cancelled end)
+	end
+	local function column(side, x)
+		side.count = label("", x+200, -58, "GameFontHighlightSmall")
+		for index=1,9 do
+			local row = button("", x, -76-(index-1)*25, 295, function(self)
+				if running or not self.setKey then return end
+				if side.selected[self.setKey] then side.selected[self.setKey] = nil
+				else side.selected[self.setKey] = self.setName end
+				frame:Refresh()
+			end)
+			side.rows[index] = row
+		end
+		side.previous = button("Prev", x, -304, 55, function()
+			side.offset = math.max(0, side.offset-9)
+			frame:Refresh()
+		end)
+		side.next = button("Next", x+58, -304, 55, function()
+			side.offset = side.offset+9
+			frame:Refresh()
+		end)
+		side.all = button("Select All", x+123, -304, 94, function()
+			if running then return end
+			for _,entry in ipairs(side.entries) do side.selected[entry.key] = entry.name end
+			frame:Refresh()
+		end)
+		side.clear = button("Clear", x+220, -304, 75, function()
+			if running then return end
+			side.selected = {}
+			frame:Refresh()
+		end)
+	end
+	column(left, 22)
+	column(right, 342)
+	local function control(title, command, side, x, y, width)
+		local btn = button(title, x, y, width, function() action(command, side) end)
+		table.insert(actions, { button=btn, side=side, command=command })
+	end
+	control("Export Copy", "export", left, 22, -336, 113)
+	control("Create / Link", "mirror", left, 139, -336, 112)
+	control("Unlink", "unlink", left, 255, -336, 62)
+	control("Edit Set", "edit", left, 22, -365, 113)
+	control("Review Changes", "review", left, 139, -365, 145)
+	control("Import Copy", "import", right, 342, -336, 130)
+	control("Import & Sync", "importsync", right, 476, -336, 161)
+	label("Matching names and gear can be linked.", 342, -371, "GameFontHighlightSmall")
+
+	function frame:Refresh()
+		local itemRackSets, linkedIDs = {}, {}
+		for setName, set in pairs(ItemRackUser.Sets) do
+			if setName:sub(1,1) ~= "~" and set.equip then
+				local link = set.EquipmentManagerLink
+				table.insert(itemRackSets, { key=setName, name=setName, linked=link ~= nil, set=set, link=link })
+				if link then linkedIDs[link.id] = true end
+			end
+		end
+		table.sort(itemRackSets, function(a,b) return a.name < b.name end)
+		local nativeSets = ItemRack.GetEquipmentManagerSets()
+		for _, entry in ipairs(nativeSets) do entry.key, entry.linked = entry.id, linkedIDs[entry.id] end
+		local function update(side, entries)
+			side.offset = math.min(side.offset, math.max(0, math.floor((#entries-1)/9)*9))
+			local kept = {}
+			side.entries, side.chosen = entries, {}
+			for _, entry in ipairs(entries) do
+				if side.selected[entry.key] == entry.name then
+					kept[entry.key] = entry.name
+					table.insert(side.chosen, entry)
+				end
+			end
+			side.selected = kept
+			side.count:SetText(("%d/%d selected"):format(#side.chosen, #entries))
+			side.all:SetEnabled(not running and #side.chosen < #entries)
+			side.clear:SetEnabled(not running and #side.chosen > 0)
+			for index, row in ipairs(side.rows) do
+				local entry = entries[side.offset+index]
+				row.setKey = entry and entry.key
+				row.setName = entry and entry.name
+				row:SetEnabled(not running)
+				row:SetShown(entry ~= nil)
+				if entry then
+					row:SetText((side.selected[entry.key] and "|cff66ff66[x]|r " or "") .. entry.name .. (entry.linked and " (linked)" or ""))
+				end
+			end
+			side.previous:SetEnabled(side.offset > 0)
+			side.next:SetEnabled(side.offset+9 < #entries)
+		end
+		update(left, itemRackSets)
+		update(right, nativeSets)
+		newSet:SetEnabled(not running)
+		for _, item in ipairs(actions) do
+			local chosen = item.side.chosen
+			local enabled = #chosen > 0
+			if item.command == "edit" then enabled = #chosen == 1
+			elseif item.command == "review" then enabled = #chosen == 1 and chosen[1].linked end
+			item.button:SetEnabled(not running and enabled)
+		end
+	end
+	local elapsed = 0
+	frame:SetScript("OnUpdate", function(self, delta)
+		elapsed = elapsed + delta
+		if elapsed < 0.5 then return end
+		elapsed = 0
+		self:Refresh()
+	end)
+	frame:Refresh()
+	frame:Show()
 end
 
 function ItemRackOpt.ValidateSetButtons()

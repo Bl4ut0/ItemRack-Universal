@@ -150,38 +150,59 @@ command("unlink Trial equip", "sync disabled")
 assert(not mirror.EquipmentManagerLink and mirror.SkipEquipmentManagerAutoLink)
 print("equipment-manager-forever-linked-sync")
 
--- The Sets button dispatches an explicit action for the exact selected set.
 ItemRackOpt = {}
-ItemRackOptSetsName = { GetText = function() return "Trial equip" end }
-ItemRackOpt.HasUnsavedSetChanges = function() return false end
+ItemRackOptSetsName = { GetText = function() return "" end }
 local shown, enabled
 ItemRackOptSetsEquipmentSync = {
-  SetShown = function(_, value) shown = value end,
-  SetEnabled = function(_, value) enabled = value end,
+ SetShown=function(_,value) shown=value end, SetEnabled=function(_,value) enabled=value end,
 }
+local controls = {}
+local function widget(name)
+ return setmetatable({
+  GetName=function() return name end,
+  CreateFontString=function() return widget() end,
+  SetText=function(self,value) self.text=value end,
+  SetScript=function(self,event,fn) self[event]=fn end,
+ }, {__index=function() return function() end end})
+end
+UISpecialFrames = {}
+CreateFrame = function(kind, name)
+ local object=widget(name)
+ if kind=="Button" then table.insert(controls,object) end
+ return object
+end
 ${extractFunction('ItemRackOptions/ItemRackOptions.lua', 'ItemRackOpt.UpdateEquipmentManagerButton')}
 ${extractFunction('ItemRackOptions/ItemRackOptions.lua', 'ItemRackOpt.OpenEquipmentManagerSync')}
 ItemRack.IsForever = function() return false end
-ItemRackOpt.UpdateEquipmentManagerButton("Trial equip")
+ItemRackOpt.UpdateEquipmentManagerButton()
 assert(not shown and not enabled)
 ItemRack.IsForever = function() return true end
-ItemRackOpt.UpdateEquipmentManagerButton("missing")
-assert(shown and not enabled)
-ItemRackOpt.UpdateEquipmentManagerButton("Trial equip")
-assert(shown and enabled)
+ItemRackOpt.UpdateEquipmentManagerButton()
+assert(shown and enabled, "catalog opens without a selection")
+local name=C_EquipmentSet.GetEquipmentSetInfo(0)
+ItemRackUser.Sets[name]=nil
 ItemRackOpt.OpenEquipmentManagerSync()
-assert(prompt == mirror and StaticPopupDialogs.ITEMRACK_MANAGE_EQUIPMENT_SYNC.button1 == "Link")
-nativeID, worn[1] = nil, "44"
-local save = StaticPopupDialogs.ITEMRACK_MANAGE_EQUIPMENT_SYNC.OnAccept
-save(nil, {})
-assert(not nativeID, "a stale popup must not act on another set")
-save(nil, prompt)
-assert(mirror.EquipmentManagerLink and not mirror.SkipEquipmentManagerAutoLink)
-ItemRackOpt.OpenEquipmentManagerSync()
-assert(StaticPopupDialogs.ITEMRACK_MANAGE_EQUIPMENT_SYNC.button1 == "Unlink")
-StaticPopupDialogs.ITEMRACK_MANAGE_EQUIPMENT_SYNC.OnAccept(nil, prompt)
-assert(not mirror.EquipmentManagerLink and nativeID == 0)
-print("equipment-manager-sets-panel-link-and-unlink")
+local function click(text, occurrence)
+ occurrence = occurrence or 1
+ for _,control in ipairs(controls) do
+  if control.text==text then
+   occurrence = occurrence - 1
+   if occurrence == 0 then control:OnClick(); return end
+  end
+ end
+ error("Missing catalog button: "..text)
+end
+click(name)
+click("Import & Sync")
+local imported=ItemRackUser.Sets[name]
+assert(imported and imported.EquipmentManagerLink.id==0 and writes==2)
+assert(imported.equip~=imported.EquipmentManagerLink.gear)
+click("Import & Sync")
+assert(ItemRackUser.Sets[name]==imported and writes==2)
+click(name.." (linked)")
+click("Unlink")
+assert(not imported.EquipmentManagerLink and nativeID==0)
+print("equipment-manager-two-catalog-import-and-sync")
 
 -- All-set opt-in uses the actual successful set completion callback.
 ${extractFunction('ItemRack/ItemRackEquip.lua', 'ItemRack.EndSetSwap')}
@@ -216,4 +237,128 @@ nativeID = nil
 ItemRack.EndSetSwap("Trial equip")
 assert(not nativeID, "unlink opts a set out of auto-linking")
 print("equipment-manager-auto-links-after-set-completion")
+
+local asked, status
+ItemRack.EquipSet = function(name) asked = name end
+auto.equip[0] = 0
+worn[1] = "44"
+before = writes
+local function transferStatus(message) status = message end
+local result = ItemRack.TransferEquipmentManagerSet("Trial equip", true, transferStatus)
+assert(result:find("Equipping", 1, true) and asked == "Trial equip" and writes == before,
+  "mirror must request equip and wait for completion")
+worn[1] = "45"
+ItemRack.EndSetSwap("Trial equip")
+assert(nativeID == 0 and auto.EquipmentManagerLink and writes == before+1 and status:find("mirror saved", 1, true),
+  "mirror writes once after the target gear settles and ignores ammo slot 0")
+ItemRack.ManageEquipmentManagerLink("unlink", "Trial equip")
+before = writes
+result = ItemRack.TransferEquipmentManagerSet("Trial equip", true, transferStatus)
+assert(result:find("Linked the existing", 1, true) and auto.EquipmentManagerLink and writes == before,
+  "same-name matching gear links without a native write")
+ItemRack.ManageEquipmentManagerLink("unlink", "Trial equip")
+nativeItem = 46
+result = ItemRack.TransferEquipmentManagerSet("Trial equip", true, transferStatus)
+assert(result:find("different gear", 1, true) and not auto.EquipmentManagerLink and writes == before)
+local window = ItemRackOpt.EquipmentManagerWindow
+nativeID = nil
+window:OnUpdate(0.5)
+for _,control in ipairs(controls) do
+ assert(control.setKey ~= 0, "visible catalog must remove a deleted native row")
+end
+print("equipment-manager-transfer-after-equip-and-safe-existing-link")
+local catalog = {}
+for id=1,11 do catalog[id] = ("Set %02d"):format(id) end
+C_EquipmentSet.GetEquipmentSetIDs = function()
+ local ids={}
+ for id in pairs(catalog) do table.insert(ids,id) end
+ return ids
+end
+C_EquipmentSet.GetEquipmentSetInfo = function(id) return catalog[id],134400,id end
+ItemRackUser.Sets = {}
+window:Refresh()
+click("Set 01")
+click("Next",2)
+click("Set 10")
+window:OnUpdate(0.5)
+click("Import Copy")
+local sets=ItemRackUser.Sets
+assert(sets["Set 01"] and sets["Set 10"] and not sets["Set 02"])
+local first=sets["Set 01"]
+first.Queues=queues
+sets["Set 10"].equip[1]="999"
+click("Select All",2)
+click("Import & Sync")
+assert(sets["Set 01"]==first and first.Queues==queues and first.EquipmentManagerLink.id==1)
+assert(not sets["Set 10"].EquipmentManagerLink and sets["Set 10"].equip[1]=="999")
+for id=1,11 do
+ if id~=10 then assert(sets[catalog[id]].EquipmentManagerLink.id==id) end
+end
+click("Select All")
+click("Unlink")
+for _,set in pairs(sets) do assert(not set.EquipmentManagerLink) end
+click("Clear")
+click("Clear",2)
+click("Set 11")
+catalog[11]="Replaced"
+window:OnUpdate(.5)
+click("Import & Sync")
+assert(not sets.Replaced, "reused IDs must drop stale selections")
+print("equipment-manager-multi-page-selection-and-link-conflicts")
+local edited, focused
+ItemRackOpt.ChangeEditingSet=function(key) edited=key end
+ItemRackOpt.HasUnsavedSetChanges=function() return false end
+ItemRackOpt.Inv={}
+for slot=0,19 do ItemRackOpt.Inv[slot]={selected=1} end
+ItemRackOptSetsName.SetText=function(_,text) assert(text=="") end
+ItemRackOptSetsName.SetFocus=function() focused=true end
+ItemRackOpt.UpdateInv=function() end
+click("Set 01")
+ItemRackOpt.SetModified=true
+click("Edit Set")
+click("New Set")
+assert(not edited and not focused)
+ItemRackOpt.SetModified=false
+click("Edit Set")
+assert(edited=="Set 01")
+click("New Set")
+assert(focused and not ItemRackOpt.Inv[1].selected and ItemRackOpt.Inv[1].id==worn[1])
+print("equipment-manager-editor-and-unsaved-changes")
+
+local scheduled, timeouts = {}, {}
+C_Timer.After=function(delay,callback)
+ table.insert(delay==0 and scheduled or timeouts, callback)
+end
+catalog={}
+local queue={}
+for i=1,2 do
+ local key="Outfit "..i
+ sets[key]={equip={[1]=tostring(50+i),[2]=0}}
+ queue[i]={key=key,set=sets[key]}
+end
+local done, sent = nil, {}
+C_EquipmentSet.CreateEquipmentSet=function(key) table.insert(sent,key) end
+ItemRack.RunEquipmentManagerBatch("export",queue,function() end,function(n) done=n end)
+assert(asked=="Outfit 1" and not done and #sent==0)
+worn[1]="51"
+ItemRack.SyncEquippedSetToEquipmentManager(asked)
+assert(sent[1]=="Outfit 1" and #scheduled==1 and asked=="Outfit 1")
+scheduled[1]()
+assert(asked=="Outfit 2" and not done)
+timeouts[1]()
+assert(not done)
+worn[1]="52"
+ItemRack.SyncEquippedSetToEquipmentManager(asked)
+timeouts[2]()
+assert(done==2 and #sent==2 and sent[2]=="Outfit 2")
+local cancelled=false
+done=nil
+ItemRack.RunEquipmentManagerBatch("export",queue,function() end,function(n) done=n end,
+ function() return cancelled end)
+cancelled=true
+timeouts[3]()
+scheduled[2]()
+assert(done==0 and #sent==2 and asked=="Outfit 1", "closing Sync must stop queued swaps")
+print("equipment-manager-serialized-batch-export")
+
 `);
