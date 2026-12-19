@@ -506,6 +506,7 @@ ItemRack.StopTimer = function() end
 IsShiftKeyDown = function() return false end
 
 ${menuMouseoverFunc}
+${extractFunction('ItemRack/ItemRack.lua', 'ItemRack.DockWindows')}
 `,
   `
 local success, err = pcall(ItemRack.MenuMouseover)
@@ -517,6 +518,35 @@ local hidden = false
 ItemRackMenuFrame.Hide = function() hidden = true end
 ItemRack.MenuMouseover()
 assert(hidden == true, "ItemRack.MenuMouseover must hide menu when mouse is outside")
+
+-- PR #55: a broker button can be unnamed. Re-docking must clear that exception.
+ItemRackMenuFrame.ClearAllPoints = function() end
+ItemRackMenuFrame.SetPoint = function() end
+ItemRackMenuFrame.SetParent = function() end
+ItemRack.DockInfo = { AB = { xoff=0, yoff=0 } }
+ItemRack.ReflectLock = function() end
+ItemRack.ReflectMenuScale = function() end
+local hovered = true
+local broker = { IsMouseOver=function() return hovered end, IsVisible=function() return true end }
+ItemRack.DockWindows("B",broker,"A","VERTICAL")
+hidden = false
+ItemRack.MenuMouseover()
+assert(not hidden, "pr55-unnamed-dock: keep the menu open over the broker")
+hovered = false
+ItemRack.MenuMouseover()
+assert(hidden, "pr55-unnamed-dock: close after leaving the broker")
+hovered = true
+PaperDollFrame = {
+  GetName=function() return "PaperDollFrame" end,
+  IsMouseOver=function() return true end,
+  IsVisible=function() return true end,
+}
+ItemRackSettings.CharacterSheetMenus = "OFF"
+ItemRack.DockWindows("B",PaperDollFrame,"A","VERTICAL")
+hidden = false
+ItemRack.MenuMouseover()
+assert(hidden, "pr55-unnamed-dock: respect disabled character sheet menus after re-dock")
+
 `
 );
 
