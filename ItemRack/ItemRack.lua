@@ -341,6 +341,10 @@ local IsEquippedItem = _G.IsEquippedItem
 function ItemRack.IsPlayerMoving()
 	local ok, moving = pcall(function()
 		local speed = GetUnitSpeed and GetUnitSpeed("player")
+		-- Forever: GetUnitSpeed can return a secret number while tainted; comparing it is blocked.
+		if issecretvalue and issecretvalue(speed) then
+			return nil
+		end
 		if speed ~= nil then
 			return speed > 0
 		end
