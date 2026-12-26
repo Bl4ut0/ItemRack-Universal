@@ -9,6 +9,10 @@ local CaptureLegacyEventState
 ItemRack.IsPlayerMoving = ItemRack.IsPlayerMoving or function()
 	local ok, moving = pcall(function()
 		local speed = GetUnitSpeed and GetUnitSpeed("player")
+		-- Forever: skip secret speed values (comparing them is blocked while tainted).
+		if issecretvalue and issecretvalue(speed) then
+			return nil
+		end
 		if speed ~= nil then
 			return speed > 0
 		end
@@ -1904,6 +1908,10 @@ function ItemRack.ProcessingFrameOnEvent(self,event,...)
 		local moving = false
 		local ok, res = pcall(function()
 			local speed = GetUnitSpeed and GetUnitSpeed("player")
+			-- Forever: a secret speed can't be compared while tainted; fall back to the movement event.
+			if issecretvalue and issecretvalue(speed) then
+				return nil
+			end
 			return speed and speed > 0
 		end)
 		if ok and res ~= nil then moving = res end
