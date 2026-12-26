@@ -244,6 +244,8 @@ function CreateFrame(kind,name,parent,template)
   frame.SetAutoFocus=function(self,v) self.autoFocus=v end
   frame.SetMaxLetters=function(self,v) self.maxLetters=v end
   frame.ClearFocus=function(self) self.focused=false end
+  frame.SetFocus=function(self) self.focused=true end
+  frame.SetClampedToScreen=function() end
   frame.SetScript=function(self,k,fn) self.scripts[k]=fn end
   frame.HookScript=frame.SetScript
   frame.GetName=function(self) return self.name end
@@ -1135,6 +1137,49 @@ check(not ItemRack.GetQueuesEnabled('MirrorFollower')[9] and ItemRack.GetQueues(
 check(ItemRackUser.CurrentSet==activeBefore and equipment[9]==gearBefore,
  'editing mirror/global queue state must not equip or select another set')
 ItemRackOptSubFrame7:Hide()
+${extractFunction(core,'ItemRack.SetIcon')}
+${extractFunction(options,'ItemRackOpt.SetsIconScrollFrameUpdate')}
+${extractFunction(options,'ItemRackOpt.SetsIconOnClick')}
+${extractFunction(options,'ItemRackOpt.ShouldHighlightSetIcon')}
+ItemRackOptSubFrame2=CreateFrame("Frame")
+ItemRackOptSetsCurrentSetIcon=region()
+ItemRackOptSetsName:SetText("Standard")
+ItemRackUser.Sets.Standard={equip={},icon=123}
+local page,rows=0,0
+ceil=math.ceil
+FauxScrollFrame_GetOffset=function() return page end
+FauxScrollFrame_Update=function(_,count) rows=count end
+ItemRackOpt.Icons={}
+for i=1,25 do
+ CreateFrame("Button","ItemRackOptSetsIcon"..i):SetID(i)
+ ItemRackOpt.Icons[i]=500+i
+end
+ItemRackOpt.SetsIconScrollFrameUpdate()
+check(rows==6 and ItemRackOptSetsIcon1Icon.texture:find("Searchbox") and ItemRackOptSetsIcon2Icon.texture==501,
+ "set-icon-search-first-cell preserves inventory order")
+ItemRackOpt.SetsIconOnClick(ItemRackOptSetsIcon1)
+local search=ItemRackOpt.SetIconPicker
+check(search.search.focused and search~=picker,"separate focused set search")
+GetFileIDFromPath=function(path) if path=="Interface\\Icons\\INV_Test" then return 555 end end
+search.search:SetText("INV_Test")
+check(search.buttons[1].iconValue==555,"texture name search")
+search.search:SetText("987654")
+search.buttons[1].scripts.OnClick(search.buttons[1])
+check(ItemRackOpt.selectedIcon==987654 and ItemRackOpt.SetModified and ItemRackUser.Sets.Standard.icon==123,
+ "file ID outside catalog previews without saving")
+page=1
+ItemRackOpt.SetsIconScrollFrameUpdate()
+ItemRackOpt.SetsIconOnClick(ItemRackOptSetsIcon1)
+check(ItemRackOpt.selectedIconIndex==5 and ItemRackOpt.selectedIcon==505,"scrolled grid click uses shifted index")
+local calls=0
+ItemRack.UpdateCurrentSet=function() calls=calls+1 end
+ItemRackOpt.HasUnsavedSetChanges=function() return ItemRackOpt.SetModified end
+check(ItemRack.SetIcon("Standard",135940) and ItemRackUser.Sets.Standard.icon==135940 and ItemRackOpt.selectedIcon==505,
+ "script icon does not overwrite unsaved editor changes")
+ItemRackOpt.SetModified=false
+check(ItemRack.SetIcon("Standard","135941") and ItemRackOpt.selectedIcon==135941 and calls==2,"script refreshes clean editor")
+check(not ItemRack.SetIcon("Missing",1) and not ItemRack.SetIcon("Standard",0) and not ItemRack.SetIcon("Standard",1.5)
+ and calls==2 and ItemRackUser.Sets.Standard.icon==135941,"invalid icon calls do not mutate sets")
 print(string.format("[QUEUE ITEM ICON LUA] %d scope, picker, persistence and presentation checks passed.",checks))
 `, 'queue-item-icons');
 

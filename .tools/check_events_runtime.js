@@ -156,7 +156,7 @@ check(
 const buff = between(
   events,
   'local function ScheduleOnMovementRecheck',
-  'local prevIcon, prevText'
+  'function ItemRack.ReflectEventsRunning()'
 );
 check(
   buff.includes('ItemRack.PendingOnMovementGeneration') &&

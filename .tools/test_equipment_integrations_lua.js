@@ -162,6 +162,7 @@ local function widget(name)
   GetName=function() return name end,
   CreateFontString=function() return widget() end,
   SetText=function(self,value) self.text=value end,
+  SetEnabled=function(self,value) self.enabled=value end,
   SetScript=function(self,event,fn) self[event]=fn end,
  }, {__index=function() return function() end end})
 end
@@ -193,11 +194,11 @@ local function click(text, occurrence)
  error("Missing catalog button: "..text)
 end
 click(name)
-click("Import & Sync")
+click("Link")
 local imported=ItemRackUser.Sets[name]
 assert(imported and imported.EquipmentManagerLink.id==0 and writes==2)
 assert(imported.equip~=imported.EquipmentManagerLink.gear)
-click("Import & Sync")
+click("Link")
 assert(ItemRackUser.Sets[name]==imported and writes==2)
 click(name.." (linked)")
 click("Unlink")
@@ -267,6 +268,68 @@ for _,control in ipairs(controls) do
  assert(control.setKey ~= 0, "visible catalog must remove a deleted native row")
 end
 print("equipment-manager-transfer-after-equip-and-safe-existing-link")
+-- equipment-manager-standard-without-mirror
+local standard={equip={[1]=worn[1],[2]=0}}
+C_EquipmentSet.GetEquipmentSetInfo=function(id) if id==nativeID then return "Standard",nativeIcon,id end end
+ItemRackUser.Sets={Standard=standard}
+ItemRackOptSetsName.GetText=function() return "Standard" end
+local dirty=true
+ItemRackOpt.HasUnsavedSetChanges=function() return dirty end
+window:Refresh()
+click("Standard")
+local function enabledButton(text)
+ for _,button in ipairs(controls) do
+  if button.text==text then return button.enabled end
+ end
+ error("Missing transfer button: "..text)
+end
+assert(enabledButton("Import to Blizzard") and enabledButton("Link"))
+assert(not enabledButton("Unlink") and not enabledButton("Import to ItemRack"))
+before=writes
+click("Import to Blizzard")
+assert(writes==before, "unsaved edits must not be transferred")
+dirty=false
+click("Import to Blizzard")
+assert(writes==before+1 and nativeID==0 and not standard.EquipmentManagerLink)
+window:Refresh()
+click("Standard")
+click("Standard")
+assert(enabledButton("Link") and not enabledButton("Import to Blizzard") and not enabledButton("Import to ItemRack"))
+click("Link")
+assert(standard.EquipmentManagerLink.id==0 and writes==before+1)
+ItemRackOptSetsName.GetText=function() return "" end
+click("Standard (linked)",2)
+assert(enabledButton("Unlink"))
+click("Unlink")
+assert(not standard.EquipmentManagerLink and nativeID==0 and writes==before+1)
+print("equipment-manager-standard-pair-link-and-unlink")
+print("equipment-manager-standard-without-mirror")
+-- Model the saved hunter's slot policy, with alternative native empty slots.
+local priorIDs, priorLocations = C_EquipmentSet.GetItemIDs, C_EquipmentSet.GetItemLocations
+standard.equip = {[0]="2515:0", [1]="4724:0", [16]="251533:0", [17]=0, [18]="6469:32"}
+local nativeGear = {[1]=4724,[16]=251533,[18]=6469}
+local locations = {[1]=9,[4]=0,[13]=0,[14]=0,[16]=9,[17]=1,[18]=9}
+C_EquipmentSet.GetItemIDs=function() return nativeGear end
+C_EquipmentSet.GetItemLocations=function() return locations end
+local _, linked=ItemRack.TransferEquipmentManagerSet("Standard",true,transferStatus)
+assert(linked and writes==before+1, "standard-empty-versus-ignored-link")
+assert(standard.equip[17]==0 and standard.equip[4]==nil and standard.equip[0]=="2515:0")
+assert(standard.EquipmentManagerLink.gear[4]==0 and standard.EquipmentManagerLink.gear[17]==nil)
+ItemRack.SyncEquippedSetToEquipmentManager("Standard",true)
+assert(writes==before+1, "unchanged policies must not trigger a mirror rewrite")
+ItemRack.ManageEquipmentManagerLink("unlink","Standard")
+locations[13]=9
+nativeGear[13]=12345
+command("importsync 0","slot 13")
+assert(not standard.EquipmentManagerLink and last:find("12345") and last:find("ignored"))
+nativeGear[13]=nil
+result=ItemRack.TransferEquipmentManagerSet("Standard",true,transferStatus)
+assert(not standard.EquipmentManagerLink and result:find("unavailable") and result:find("13"))
+locations[13]=0
+command("importsync 0","Linked existing")
+assert(standard.EquipmentManagerLink and writes==before+1)
+C_EquipmentSet.GetItemIDs, C_EquipmentSet.GetItemLocations = priorIDs, priorLocations
+print("standard-empty-versus-ignored-link")
 local catalog = {}
 for id=1,11 do catalog[id] = ("Set %02d"):format(id) end
 C_EquipmentSet.GetEquipmentSetIDs = function()
@@ -281,19 +344,20 @@ click("Set 01")
 click("Next",2)
 click("Set 10")
 window:OnUpdate(0.5)
-click("Import Copy")
+click("Import to ItemRack")
 local sets=ItemRackUser.Sets
 assert(sets["Set 01"] and sets["Set 10"] and not sets["Set 02"])
 local first=sets["Set 01"]
 first.Queues=queues
 sets["Set 10"].equip[1]="999"
 click("Select All",2)
-click("Import & Sync")
+click("Link")
 assert(sets["Set 01"]==first and first.Queues==queues and first.EquipmentManagerLink.id==1)
 assert(not sets["Set 10"].EquipmentManagerLink and sets["Set 10"].equip[1]=="999")
 for id=1,11 do
  if id~=10 then assert(sets[catalog[id]].EquipmentManagerLink.id==id) end
 end
+click("Clear",2)
 click("Select All")
 click("Unlink")
 for _,set in pairs(sets) do assert(not set.EquipmentManagerLink) end
@@ -302,7 +366,7 @@ click("Clear",2)
 click("Set 11")
 catalog[11]="Replaced"
 window:OnUpdate(.5)
-click("Import & Sync")
+click("Link")
 assert(not sets.Replaced, "reused IDs must drop stale selections")
 print("equipment-manager-multi-page-selection-and-link-conflicts")
 local edited, focused

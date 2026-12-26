@@ -855,12 +855,19 @@ function ItemRackOpt.SetsIconScrollFrameUpdate()
 	local selectedMatched = false
 	local offset = FauxScrollFrame_GetOffset(ItemRackOptSetsIconScrollFrame)
 
-	FauxScrollFrame_Update(ItemRackOptSetsIconScrollFrame, ceil(#(ItemRackOpt.Icons)/5),5,28)
+	FauxScrollFrame_Update(ItemRackOptSetsIconScrollFrame, ceil((#ItemRackOpt.Icons+1)/5),5,28)
 	
 	for i=1,25 do
 		item = _G["ItemRackOptSetsIcon"..i]
-		idx = (offset*5) + i
-		if idx<=#(ItemRackOpt.Icons) then
+		idx = (offset*5) + i - 1
+		if idx == 0 then
+			_G["ItemRackOptSetsIcon"..i.."Icon"]:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+			item:SetScript("OnEnter",function(self) ItemRack.OnTooltip(self,"Search icons","Find a set icon by name or FileDataID.") end)
+			item:SetScript("OnLeave",ItemRack.ClearTooltip)
+			item:UnlockHighlight()
+			item:Show()
+		elseif idx<=#(ItemRackOpt.Icons) then
+			if i == 1 then item:SetScript("OnEnter",nil); item:SetScript("OnLeave",nil) end
 			texture = ItemRackOpt.NormalizeSetIcon(ItemRackOpt.Icons[idx])
 			ItemRackOpt.Icons[idx] = texture
 			_G["ItemRackOptSetsIcon"..i.."Icon"]:SetTexture(texture)
@@ -879,7 +886,8 @@ function ItemRackOpt.SetsIconScrollFrameUpdate()
 end
 
 function ItemRackOpt.SetsIconOnClick(self)
-	local idx = self:GetID() + FauxScrollFrame_GetOffset(ItemRackOptSetsIconScrollFrame)*5
+	local idx = self:GetID() + FauxScrollFrame_GetOffset(ItemRackOptSetsIconScrollFrame)*5 - 1
+	if idx == 0 then ItemRackOpt.OpenQueueIconPicker("set"); return end
 	ItemRackOpt.selectedIcon = ItemRackOpt.NormalizeSetIcon(ItemRackOpt.Icons[idx])
 	ItemRackOpt.selectedIconIndex = idx
 	ItemRackOpt.SetModified = true
@@ -1036,13 +1044,11 @@ function ItemRackOpt.OpenEquipmentManagerSync()
 	label("Equipment Manager Sync", 22, -18, "GameFontHighlightLarge")
 	label("ItemRack sets", 22, -55)
 	label("Blizzard sets", 342, -55)
-	local status = label("Click rows to select multiple sets. Export equips saved gear and leaves the last outfit worn.", 22, -402, "GameFontHighlightSmall")
+	local status = label("Select one side or matching names on both sides. Transfers to Blizzard may equip gear.", 22, -402, "GameFontHighlightSmall")
 	status:SetWidth(615)
 	status:SetJustifyH("LEFT")
 	local left = { selected={}, offset=0, rows={} }
 	local right = { selected={}, offset=0, rows={} }
-	local name = ItemRackOptSetsName and ItemRackOptSetsName:GetText()
-	if name and name ~= "" then left.selected[name] = name end
 	local actions, running, cancelled = {}, false, false
 	frame:SetScript("OnHide", function() cancelled = true end)
 	local function openEditor(key)
@@ -1075,12 +1081,26 @@ function ItemRackOpt.OpenEquipmentManagerSync()
 	local function action(command, side)
 		if running then return end
 		frame:Refresh()
+		local linking = command == "link" or command == "unlink"
+		if linking and not frame.selectionMatches then return end
+		if linking and #left.chosen == 0 then side = right end
 		local entries = side.chosen
+		if linking then
+			entries = {}
+			for _,entry in ipairs(side.chosen) do
+				if command == "link" and not entry.linked then
+					table.insert(entries, entry)
+				elseif command == "unlink" and entry.linked then
+					table.insert(entries, entry.owner or entry)
+				end
+			end
+			if command == "link" then command = side == right and "importsync" or "mirror" end
+		end
 		if #entries == 0 then status:SetText("Select at least one set first."); return end
 		local editing = ItemRackOptSetsName and ItemRackOptSetsName:GetText()
 		for _, entry in ipairs(entries) do
 			if editing == entry.name and ItemRackOpt.HasUnsavedSetChanges() then
-				status:SetText("Save your ItemRack changes before continuing.")
+				status:SetText("Close Sync, save " .. editing .. " in Sets, then reopen Sync and retry. No sets were transferred.")
 				return
 			end
 		end
@@ -1098,7 +1118,18 @@ function ItemRackOpt.OpenEquipmentManagerSync()
 		local last
 		local function progress(entry, message, success, index, waiting)
 			last = message
-			if success then side.selected[entry.key] = nil end
+			if success then
+				if command == "export" or command == "import" then
+					last = message .. " Select either copy and click Link to sync."
+				end
+				side.selected[entry.key] = nil
+				if linking then
+					left.selected[entry.name] = nil
+					for id, name in pairs(right.selected) do
+						if name == entry.name or (entry.link and entry.link.id == id) then right.selected[id] = nil end
+					end
+				end
+			end
 			if not waiting and #entries > 1 and not (command == "unlink" and success) then
 				ItemRack.Print(entry.name .. ": " .. message)
 			end
@@ -1147,14 +1178,13 @@ function ItemRackOpt.OpenEquipmentManagerSync()
 		local btn = button(title, x, y, width, function() action(command, side) end)
 		table.insert(actions, { button=btn, side=side, command=command })
 	end
-	control("Export Copy", "export", left, 22, -336, 113)
-	control("Create / Link", "mirror", left, 139, -336, 112)
-	control("Unlink", "unlink", left, 255, -336, 62)
-	control("Edit Set", "edit", left, 22, -365, 113)
-	control("Review Changes", "review", left, 139, -365, 145)
-	control("Import Copy", "import", right, 342, -336, 130)
-	control("Import & Sync", "importsync", right, 476, -336, 161)
-	label("Matching names and gear can be linked.", 342, -371, "GameFontHighlightSmall")
+	control("Import to Blizzard", "export", left, 22, -336, 163)
+	control("Link", "link", left, 191, -336, 135)
+	control("Unlink", "unlink", left, 332, -336, 135)
+	control("Import to ItemRack", "import", right, 473, -336, 164)
+	control("Edit Set", "edit", left, 254, -16, 95)
+	control("Review Changes", "review", left, 354, -16, 132)
+	local hint = label("", 22, -371, "GameFontHighlightSmall")
 
 	function frame:Refresh()
 		local itemRackSets, linkedIDs = {}, {}
@@ -1162,12 +1192,15 @@ function ItemRackOpt.OpenEquipmentManagerSync()
 			if setName:sub(1,1) ~= "~" and set.equip then
 				local link = set.EquipmentManagerLink
 				table.insert(itemRackSets, { key=setName, name=setName, linked=link ~= nil, set=set, link=link })
-				if link then linkedIDs[link.id] = true end
+				if link then linkedIDs[link.id] = itemRackSets[#itemRackSets] end
 			end
 		end
 		table.sort(itemRackSets, function(a,b) return a.name < b.name end)
 		local nativeSets = ItemRack.GetEquipmentManagerSets()
-		for _, entry in ipairs(nativeSets) do entry.key, entry.linked = entry.id, linkedIDs[entry.id] end
+		for _, entry in ipairs(nativeSets) do
+			entry.key, entry.owner = entry.id, linkedIDs[entry.id]
+			entry.linked = entry.owner ~= nil
+		end
 		local function update(side, entries)
 			side.offset = math.min(side.offset, math.max(0, math.floor((#entries-1)/9)*9))
 			local kept = {}
@@ -1192,17 +1225,42 @@ function ItemRackOpt.OpenEquipmentManagerSync()
 					row:SetText((side.selected[entry.key] and "|cff66ff66[x]|r " or "") .. entry.name .. (entry.linked and " (linked)" or ""))
 				end
 			end
+			side.previous:SetShown(#entries > 9)
+			side.next:SetShown(#entries > 9)
 			side.previous:SetEnabled(side.offset > 0)
 			side.next:SetEnabled(side.offset+9 < #entries)
 		end
 		update(left, itemRackSets)
 		update(right, nativeSets)
 		newSet:SetEnabled(not running)
+		local both = #left.chosen > 0 and #right.chosen > 0
+		local matching = #left.chosen == #right.chosen
+		local names = {}
+		for _,entry in ipairs(right.chosen) do names[entry.name] = true end
+		for _,entry in ipairs(left.chosen) do
+			if not names[entry.name] then matching = false end
+		end
+		frame.selectionMatches = not both or matching
+		if both and not matching then
+			hint:SetText("Select matching names on both sides, or clear one side.")
+		elseif both then
+			hint:SetText("Link syncs matching gear without overwriting either copy. Unlink keeps both sets.")
+		else
+			hint:SetText("Import copies only. Link starts sync and creates a missing copy if needed. Unlink keeps both.")
+		end
+		local source = #left.chosen > 0 and left or right
+		local canLink, canUnlink = false, false
+		for _,entry in ipairs(source.chosen) do
+			if entry.linked then canUnlink = true else canLink = true end
+		end
 		for _, item in ipairs(actions) do
 			local chosen = item.side.chosen
-			local enabled = #chosen > 0
-			if item.command == "edit" then enabled = #chosen == 1
+			local enabled = #chosen > 0 and not both
+			if item.command == "link" then enabled = canLink and (not both or matching)
+			elseif item.command == "unlink" then enabled = canUnlink and (not both or matching)
+			elseif item.command == "edit" then enabled = #chosen == 1
 			elseif item.command == "review" then enabled = #chosen == 1 and chosen[1].linked end
+			if item.command == "review" or item.command == "edit" then item.button:SetShown(enabled) end
 			item.button:SetEnabled(not running and enabled)
 		end
 	end
@@ -2951,8 +3009,8 @@ function ItemRackOpt.ApplyQueueItemIcon(icon)
 	return true
 end
 
-function ItemRackOpt.QueueIconPickerUpdate()
-	local picker = ItemRackOpt.QueueIconPicker
+function ItemRackOpt.QueueIconPickerUpdate(target)
+	local picker = target or ItemRackOpt.QueueIconPicker
 	if not picker or not picker.context then return end
 	local offset = math.floor(picker.scroll:GetValue())*5
 	local matched = false
@@ -3099,8 +3157,8 @@ function ItemRackOpt.BuildQueueIconCatalog()
 	return catalog
 end
 
-function ItemRackOpt.FilterQueueIcons()
-	local picker = ItemRackOpt.QueueIconPicker
+function ItemRackOpt.FilterQueueIcons(target)
+	local picker = target or ItemRackOpt.QueueIconPicker
 	if not picker or not picker.context then return end
 	local query = picker.search:GetText() or ""
 	local normalized = ItemRackOpt.NormalizeIconSearch(query)
@@ -3112,6 +3170,17 @@ function ItemRackOpt.FilterQueueIcons()
 	if normalized == "" then
 		for _,choice in ipairs(picker.catalog) do table.insert(filtered,choice) end
 	else
+		local id = picker.setMode and tonumber(query:match("^%s*(%d+)%s*$") or "")
+		if id and id > 0 and id <= 4294967295 then
+			include({icon=id,label="Icon ID "..id})
+		end
+		if picker.setMode and not id and GetFileIDFromPath then
+			local path = ItemRackOpt.ResolveIconTexture(query:match("^%s*(.-)%s*$"),true)
+			local ok, fileID = pcall(GetFileIDFromPath,path)
+			if ok and type(fileID) == "number" and fileID > 0 then
+				include({icon=fileID,label=query.." ("..fileID..")"})
+			end
+		end
 		for _,choice in ipairs(picker.catalog) do
 			if choice.search:find(normalized,1,true) then
 				local label = choice.label
@@ -3129,24 +3198,33 @@ function ItemRackOpt.FilterQueueIcons()
 	picker.empty:SetText(#filtered == 0 and "No matching icons" or "")
 	picker.scroll:SetMinMaxValues(0,math.max(0,math.ceil(#filtered/5)-5))
 	picker.scroll:SetValue(0)
-	ItemRackOpt.QueueIconPickerUpdate()
+	ItemRackOpt.QueueIconPickerUpdate(picker)
 end
 
-function ItemRackOpt.OpenQueueIconPicker()
-	local list = ItemRack.GetQueues(ItemRackOpt.QueueEditingSet)[ItemRackOpt.SelectedSlot]
+function ItemRackOpt.OpenQueueIconPicker(mode)
+	local setMode = mode == "set"
+	local list = not setMode and ItemRack.GetQueues(ItemRackOpt.QueueEditingSet)[ItemRackOpt.SelectedSlot]
 	local entry = list and list[ItemRackOpt.SortSelected or 0]
-	if not entry or entry.id == 0 then return end
-	local picker = ItemRackOpt.QueueIconPicker
+	if setMode then entry = {customIcon=ItemRackOpt.selectedIcon}
+	elseif not entry or entry.id == 0 then return end
+	local key = setMode and "SetIconPicker" or "QueueIconPicker"
+	local picker = ItemRackOpt[key]
 	if not picker then
-		picker = CreateFrame("Frame",nil,ItemRackOptSubFrame7,BackdropTemplateMixin and "BackdropTemplate" or nil)
+		local parent = setMode and ItemRackOptSubFrame2 or ItemRackOptSubFrame7
+		picker = CreateFrame("Frame",nil,parent,BackdropTemplateMixin and "BackdropTemplate" or nil)
+		picker.setMode = setMode
 		picker:SetSize(202,252)
-		picker:SetPoint("TOPLEFT",ItemRackOpt.QueueControls or ItemRackOptSubFrame7,"TOPRIGHT",6,-20)
+		picker:SetPoint("TOPLEFT",setMode and parent or ItemRackOpt.QueueControls or parent,"TOPRIGHT",6,-20)
+		if setMode then
+			picker:SetClampedToScreen(true)
+			parent:HookScript("OnHide",function() picker:Hide() end)
+		end
 		picker:SetFrameStrata("DIALOG")
 		picker:SetBackdrop({bgFile="Interface\\Tooltips\\UI-Tooltip-Background",edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",tile=true,tileSize=16,edgeSize=16,insets={left=4,right=4,top=4,bottom=4}})
 		picker:SetBackdropColor(0,0,0,1)
 		picker:SetScript("OnHide",function(self) self.context=nil; self.search:ClearFocus() end)
 		local title = picker:CreateFontString(nil,"OVERLAY","GameFontNormal")
-		title:SetPoint("TOPLEFT",12,-12); title:SetText("Item icon")
+		title:SetPoint("TOPLEFT",12,-12); title:SetText(setMode and "Set icon: name or ID" or "Item icon")
 		local close = CreateFrame("Button",nil,picker,"UIPanelCloseButton")
 		close:SetPoint("TOPRIGHT",0,0)
 		close:SetScript("OnClick",function() picker:Hide() end)
@@ -3155,7 +3233,7 @@ function ItemRackOpt.OpenQueueIconPicker()
 		picker.search = CreateFrame("EditBox",nil,picker,"InputBoxTemplate")
 		picker.search:SetSize(132,20); picker.search:SetPoint("TOPLEFT",58,-30)
 		picker.search:SetAutoFocus(false); picker.search:SetMaxLetters(80)
-		picker.search:SetScript("OnTextChanged",ItemRackOpt.FilterQueueIcons)
+		picker.search:SetScript("OnTextChanged",function() ItemRackOpt.FilterQueueIcons(picker) end)
 		picker.search:SetScript("OnEscapePressed",function(self) self:ClearFocus(); picker:Hide() end)
 		picker.search:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
 		picker.search:SetScript("OnEnter",function(self)
@@ -3166,15 +3244,34 @@ function ItemRackOpt.OpenQueueIconPicker()
 		picker.empty:SetPoint("TOP",0,-116)
 		local reset = CreateFrame("Button",nil,picker,"UIPanelButtonTemplate")
 		reset:SetSize(170,24); reset:SetPoint("BOTTOM",0,12); reset:SetText("Reset to original")
-		reset:SetScript("OnClick",function() ItemRackOpt.ApplyQueueItemIcon(nil) end)
+		if setMode then
+			reset:SetText("Cancel")
+			reset:SetScript("OnClick",function() picker:Hide() end)
+		else
+			reset:SetScript("OnClick",function() ItemRackOpt.ApplyQueueItemIcon(nil) end)
+		end
 		picker.buttons = {}
 		for i=1,25 do
-			local button = CreateFrame("Button","ItemRackOptQueueIcon"..i,picker,"ItemRackOptIconTemplate")
+			local button = CreateFrame("Button",(setMode and "ItemRackOptSearchIcon" or "ItemRackOptQueueIcon")..i,picker,"ItemRackOptIconTemplate")
 			button:SetPoint("TOPLEFT",12+((i-1)%5)*28,-68-math.floor((i-1)/5)*28)
 			button:SetScript("OnClick",function(self)
-				if self.iconValue then ItemRackOpt.ApplyQueueItemIcon(self.iconValue) end
+				if not self.iconValue or not picker.context then return end
+				if not setMode then ItemRackOpt.ApplyQueueItemIcon(self.iconValue); return end
+				if picker.context.setname == ItemRackOptSetsName:GetText() then
+					ItemRackOpt.selectedIcon, ItemRackOpt.selectedIconIndex = self.iconValue, nil
+					ItemRackOpt.SetModified = true
+					ItemRackOptSetsCurrentSetIcon:SetTexture(self.iconValue)
+					ItemRackOpt.SetsIconScrollFrameUpdate()
+				end
+				picker:Hide()
 			end)
-			button:SetScript("OnEnter",function(self) ItemRack.OnTooltip(self,self.iconLabel or "Item icon") end)
+			button:SetScript("OnEnter",function(self)
+				if setMode and type(self.iconValue) == "number" then
+					ItemRack.OnTooltip(self,self.iconLabel or "Set icon","FileDataID: "..self.iconValue)
+				else
+					ItemRack.OnTooltip(self,self.iconLabel or "Item icon")
+				end
+			end)
 			button:SetScript("OnLeave",ItemRack.ClearTooltip)
 			picker.buttons[i] = button
 		end
@@ -3185,20 +3282,21 @@ function ItemRackOpt.OpenQueueIconPicker()
 		local track = picker.scroll:CreateTexture(nil,"BACKGROUND")
 		track:SetAllPoints(); track:SetTexture("Interface\\Buttons\\WHITE8X8")
 		track:SetVertexColor(.15,.15,.15,1)
-		picker.scroll:SetScript("OnValueChanged",ItemRackOpt.QueueIconPickerUpdate)
+		picker.scroll:SetScript("OnValueChanged",function() ItemRackOpt.QueueIconPickerUpdate(picker) end)
 		picker:EnableMouseWheel(true)
 		picker:SetScript("OnMouseWheel",function(self,delta)
 			local _,maximum = self.scroll:GetMinMaxValues()
 			self.scroll:SetValue(math.max(0,math.min(maximum,self.scroll:GetValue()-delta)))
 		end)
-		ItemRackOpt.QueueIconPicker = picker
+		ItemRackOpt[key] = picker
 	end
 	picker.context = {entry=entry,list=list,slot=ItemRackOpt.SelectedSlot,
-		setname=ItemRackOpt.QueueEditingSet,perSet=ItemRackUser.EnablePerSetQueues}
+		setname=setMode and ItemRackOptSetsName:GetText() or ItemRackOpt.QueueEditingSet,perSet=ItemRackUser.EnablePerSetQueues}
 	picker.catalog = ItemRackOpt.BuildQueueIconCatalog()
 	picker.search:SetText("")
 	picker:Show()
-	ItemRackOpt.FilterQueueIcons()
+	ItemRackOpt.FilterQueueIcons(picker)
+	if setMode then picker.search:SetFocus() end
 end
 
 function ItemRackOpt.AddToSortList(sortList,id)

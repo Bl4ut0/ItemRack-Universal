@@ -341,6 +341,10 @@ local IsEquippedItem = _G.IsEquippedItem
 function ItemRack.IsPlayerMoving()
 	local ok, moving = pcall(function()
 		local speed = GetUnitSpeed and GetUnitSpeed("player")
+		-- Forever: GetUnitSpeed can return a secret number while tainted; comparing it is blocked.
+		if issecretvalue and issecretvalue(speed) then
+			return nil
+		end
 		if speed ~= nil then
 			return speed > 0
 		end
@@ -1172,9 +1176,7 @@ end
 
 function ItemRack.OnPlayerLogout()
 	if ItemRack.SpecialItems then ItemRack.SpecialItems.SaveHistory() end
-	-- SavedVariables are written after this event. Remove or roll back every
-	-- Script event that was neither saved through ItemRack's editor nor accepted
-	-- through its approval prompt so injected source cannot persist via ItemRack.
+	-- Keep exact scripts saved by other characters while filtering unapproved changes.
 	if ItemRack.RemoveUnapprovedScriptEvents then
 		ItemRack.RemoveUnapprovedScriptEvents()
 	end
@@ -3483,6 +3485,28 @@ function ItemRack.GetTextureBySlot(slot)
 			return texture
 		end
 	end
+end
+
+-- Public script API. The ID is a texture FileDataID, not an item or spell ID.
+function ItemRack.SetIcon(name, id)
+	local set = ItemRackUser and ItemRackUser.Sets and ItemRackUser.Sets[name]
+	if type(name) ~= "string" or name:sub(1,1) == "~" or not set or not set.equip then
+		return false, "Unknown ItemRack set."
+	end
+	if type(id) == "string" and id:match("^%d+$") then id = tonumber(id) end
+	if type(id) ~= "number" or id <= 0 or id > 4294967295 or id % 1 ~= 0 then
+		return false, "Expected a positive icon FileDataID."
+	end
+	if set.icon == id then return true end
+	set.icon = id
+	if ItemRackOpt and ItemRackOptSetsName and ItemRackOptSetsName:GetText() == name
+	and not ItemRackOpt.HasUnsavedSetChanges() then
+		ItemRackOpt.selectedIcon, ItemRackOpt.selectedIconIndex = id, nil
+		ItemRackOptSetsCurrentSetIcon:SetTexture(id)
+		ItemRackOpt.SetsIconScrollFrameUpdate()
+	end
+	ItemRack.UpdateCurrentSet()
+	return true
 end
 
 function ItemRack.IsValidItemIcon(icon)
@@ -8440,12 +8464,12 @@ end
 --[[ Minimap button ]]
 
 function ItemRack.InitBroker()
-	local texture = ItemRack.GetTextureBySlot(20)
-	texture = [[Interface\AddOns\ItemRack\ItemRackIcon]]
+	local name = ItemRackUser.CurrentSet
+	local active = name and ItemRackUser.Sets[name]
 	ItemRack.Broker = LDB:NewDataObject("ItemRack", {
 		type = "launcher",
-		text = "ItemRack",
-		icon = texture,
+		text = active and name or "ItemRack",
+		icon = active and active.icon or [[Interface\AddOns\ItemRack\ItemRackIcon]],
 		OnClick = ItemRack.MinimapOnClick,
 		OnTooltipShow = ItemRack.MinimapOnEnter,
 	})

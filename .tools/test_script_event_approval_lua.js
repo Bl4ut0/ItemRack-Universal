@@ -2,6 +2,8 @@ const fs = require('fs');
 const { runLua } = require('./lib/lua_harness');
 
 const events = fs.readFileSync('ItemRack/ItemRackEvents.lua', 'utf8');
+const core = fs.readFileSync('ItemRack/ItemRack.lua', 'utf8');
+const timers = core.slice(core.indexOf('function ItemRack.CreateTimer('), core.indexOf('function ItemRack.TimerDebug('));
 
 runLua(String.raw`
 local notices = {}
@@ -59,7 +61,10 @@ ItemRackEvents = {
   },
 }
 
+local function reload()
 ${events}
+end
+reload()
 
 local checks = 0
 local function check(value,message) assert(value,message); checks = checks + 1 end
@@ -194,6 +199,69 @@ ItemRackEvents.SilentInjection = {
 local removed = ItemRack.RemoveUnapprovedScriptEvents()
 check(removed == 1 and ItemRackEvents.SilentInjection == nil,
   "an unnoticed unapproved event must be removed at the SavedVariables boundary")
+
+-- falling-script-main-relog-alt-logout
+ItemRackSettings = {}
+local main = {EnableEvents="ON", Events={Enabled={}, Set={}}}
+ItemRackUser = main
+local script = [[-- Configuration
+local set = "falling"
+local interval = 0.2
+local threshold = 0.3
+
+if FallingEvent then
+    ItemRack.StopTimer("FallingEvent")
+end
+
+local fallDuration = 0
+
+function FallingEvent()
+    if IsFalling() then
+        fallDuration = fallDuration + interval
+
+        if fallDuration >= threshold then
+            ItemRack.EquipSet(set)
+        end
+    else
+        fallDuration = 0
+        ItemRack.UnequipSet(set)
+    end
+end
+
+ItemRack.CreateTimer("FallingEvent", FallingEvent, interval, 1)
+ItemRack.StartTimer("FallingEvent")]]
+ItemRackEvents = {Falling={Type="Script", Trigger="PLAYER_STARTED_MOVING", Script=script}}
+reload()
+ItemRack.IsScriptEventApproved("Falling")
+assert(ItemRack.ApproveScriptEventFromInterface("Falling"))
+ItemRack.RemoveUnapprovedScriptEvents()
+reload()
+check(ItemRack.IsScriptEventApproved("Falling"), "main relog must retain approval")
+ItemRack.RemoveUnapprovedScriptEvents()
+ItemRackUser = {EnableEvents="ON", Events={Enabled={}, Set={}}}
+reload()
+check(not ItemRack.IsScriptEventApproved("Falling"), "alt must not inherit approval")
+ItemRack.RemoveUnapprovedScriptEvents()
+check(ItemRackEvents.Falling and ItemRackEvents.Falling.Script == script,
+  "falling-script-main-relog-alt-logout: alt logout must preserve main script")
+ItemRackUser = main
+reload()
+ItemRack.TimerPool,ItemRack.Timers = {},{}
+ItemRackFrame = {Show=function() end, Hide=function() end}
+${timers}
+local falling,worn = true,nil
+function IsFalling() return falling end
+function ItemRack.EquipSet(name) worn=name end
+function ItemRack.UnequipSet(name) assert(name=="falling"); worn=nil end
+ItemRack.ProcessingFrameOnEvent(nil,"PLAYER_STARTED_MOVING")
+check(ItemRack.IsTimerActive("FallingEvent"), "movement must start timer")
+ItemRack.OnUpdate(nil,.21)
+check(not worn, "first tick is below threshold")
+ItemRack.OnUpdate(nil,.21)
+check(worn=="falling", "second tick must request falling set")
+falling=false
+ItemRack.OnUpdate(nil,.21)
+check(not worn, "landing must request unequip")
 
 print(string.format("[SCRIPT EVENT APPROVAL LUA] %d trust-boundary checks passed.",checks))
 `, 'script-event-approval');

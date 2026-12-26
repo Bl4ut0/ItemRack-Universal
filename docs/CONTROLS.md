@@ -123,10 +123,12 @@ All 20 ItemRack equipment slots can be bound directly via the native WoW interfa
 | `/itemrack smartequip <set name>` | Uses the normal set-menu action. At an open bank, withdraws the set if a needed item is banked or deposits the set otherwise. Away from the bank, honors Equip Toggle. |
 | `/itemrack toggle <set name>` | Toggles the specified set on/off |
 | `/itemrack toggle <set1>, <set2>` | Toggles between two sets |
+| Sets → Magnifying glass | Search by item, spell or texture name or enter a texture FileDataID. Hover a numeric result to see its ID. Pick a result and click Save. |
+| Custom scripts → `ItemRack.SetIcon("Standard", 135940)` | Change the saved ItemRack icon immediately, without equipping the set. Use a texture FileDataID. Item IDs and spell IDs use different numbering. Returns true on success or false and a reason for a missing set or invalid number. A valid number does not guarantee artwork exists in your client. Unsaved editor changes stay open. |
 | Sets → Sync (Forever) | Click rows to toggle selections across pages. Select All covers the entire column. Clear resets that column. |
 | Sync → New Set / Edit Set | Open the ItemRack editor to create a set or adjust one selected set. Save edits before transferring. |
-| Sync → Import Copy / Import & Sync | Create ItemRack copies of the selected Blizzard sets. Sync also links existing same-name sets when gear matches. Conflicts stay selected. |
-| Sync → Export Copy / Create / Link | Export selected ItemRack sets one at a time. Create / Link also connects matching copies. Transfers may equip gear and leave the last outfit worn. Closing stops queued transfers after the current one. |
+| Sync → Import to ItemRack / Import to Blizzard | Select only the source column to create independent copies. Transfers to Blizzard may equip gear and leave the last outfit worn. Closing stops queued transfers after the current one. |
+| Sync → Link | Select either side or matching names on both sides. Link creates missing copies and starts sync. Existing copies must match in name and gear. Conflicts stay selected. |
 | Sync → Unlink / Review Changes | Unlink selected sets while keeping both copies, or review incoming edits for one linked set. |
 | Options → Auto-link Equipment Manager sets (Forever) | Opt in once to create mirrors as you save or equip sets with their saved gear worn. Turning it off stops creating new mirrors. |
 | `/itemrack integration list` | Lists Blizzard Equipment Manager set IDs and equipped status |

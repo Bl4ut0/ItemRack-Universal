@@ -63,6 +63,25 @@ hard to reproduce manually on a character with only a few saved sets.
 
 ## User-report regression workflow
 
+December 26, 2026. In `.tools/test_event_processors_lua.js`, `forever-secret-speed-56`
+counts attempted comparisons even inside pcall in both movement readers and
+the movement handler. `titan-broker-57` models the reported HEAL set with events
+enabled, a subsequent broker change and repeated event indicator updates.
+Both failed before their fixes. In Forever check the taint log while starting
+and stopping movement. In Titan Panel verify login, manual and spec swaps,
+mount gear, event toggles and custom icons. Live rendering and native secret
+values are outside the harness.
+
+`falling-script-main-relog-alt-logout` in `.tools/test_script_event_approval_lua.js`
+models editor approval, main relog, alt logout and return with shared account
+data and separate character approvals. It runs the reported movement script
+with production timers, simulated falling and mocked gear calls. It failed
+before the fix at alt logout. For existing scripts, log out on the approving
+character first after updating to populate account retention. In WoW, verify
+editor save, full restart, alt switch, unchanged source and enabled state on
+main, no automatic alt execution, movement delivery and actual gear restoration.
+The reporter's build and SavedVariables are unavailable.
+
 December 9, 2026 CurseForge report (lord_blackadder):
 `curseforge-missing-set-during-swap-resume` in `.tools/test_transactions_lua.js`
 resumes a paused swap after its target is removed and exercises the production
@@ -1359,6 +1378,24 @@ When adding a reported failure, keep both layers when relevant:
 4. Preserve unknown SavedVariables fields and verify reruns are idempotent.
 
 ### Equipment Manager Sync catalog
+
+`standard-empty-versus-ignored-link` models Standard's saved ammo, ignored
+shirt and trinkets and empty off-hand against simulated Blizzard slots.
+It failed before the change. Both link directions must preserve slot choices,
+refuse real item differences and report unavailable data. The screenshot
+shows worn gear, not the native saved snapshot. Retry Link on Forever and
+check the resulting link or slot report, then reload and check both sets.
+
+`equipment-manager-standard-pair-link-and-unlink` selects Standard in both
+catalogs after copying it, links without a second native write and unlinks
+from the Blizzard side. In Forever verify the four actions, the matching-name
+hint and link persistence after reload.
+
+`equipment-manager-standard-without-mirror` selects Standard on the left with
+no native selection, checks the destination buttons and unsaved-edit guard,
+then creates a copy and links it without another write. In Forever, check
+the labels and native copy with Standard, Fish and Swimmin as pictured.
+The screenshot alone does not establish why the editor reported unsaved edits.
 
 The multi-page selection and link conflict, editor and unsaved changes, and
 serialized batch export cases in `.tools/test_equipment_integrations_lua.js`

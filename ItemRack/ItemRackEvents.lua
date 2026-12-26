@@ -9,6 +9,10 @@ local CaptureLegacyEventState
 ItemRack.IsPlayerMoving = ItemRack.IsPlayerMoving or function()
 	local ok, moving = pcall(function()
 		local speed = GetUnitSpeed and GetUnitSpeed("player")
+		-- Forever: skip secret speed values (comparing them is blocked while tainted).
+		if issecretvalue and issecretvalue(speed) then
+			return nil
+		end
 		if speed ~= nil then
 			return speed > 0
 		end
@@ -94,7 +98,18 @@ local function EnsureScriptApprovalStore()
 	return userEvents.ScriptApprovals
 end
 
+-- Account-wide retention is separate from per-character permission to run.
+local retainedScripts = {}
 local function InitializeScriptEventApprovals()
+	retainedScripts = {}
+	local saved = ItemRackSettings and ItemRackSettings.RetainedScripts
+	if type(saved) == "table" then
+		for name,record in pairs(saved) do
+			if ValidateScriptEvent(name,record) and ScriptApprovalMatches(record,name,ItemRackEvents and ItemRackEvents[name]) then
+				retainedScripts[name] = ScriptApprovalRecord(name,record,"retained")
+			end
+		end
+	end
 	approvedScriptEvents = {}
 	lastApprovedScriptEvents = {}
 	scriptApprovalsInitialized = true
@@ -863,15 +878,29 @@ end
 
 function ItemRack.RemoveUnapprovedScriptEvents()
 	local candidates = {}
+	if not scriptApprovalsInitialized then InitializeScriptEventApprovals() end
+	local saved = {}
 	for eventName,eventData in pairs(ItemRackEvents or {}) do
-		if type(eventData) == "table" and eventData.Type == "Script"
-		and not IsScriptEventApproved(eventName,eventData) then
-			table.insert(candidates,eventName)
+		if type(eventData) == "table" and eventData.Type == "Script" then
+			if IsScriptEventApproved(eventName,eventData)
+			or ScriptApprovalMatches(retainedScripts[eventName],eventName,eventData) then
+				if not IsBundledScriptEvent(eventName,eventData) then
+					saved[eventName] = ScriptApprovalRecord(eventName,eventData,"retained")
+				end
+			else
+				table.insert(candidates,eventName)
+			end
 		end
 	end
 	for _,eventName in ipairs(candidates) do
 		DiscardUnapprovedScriptEvent(eventName,"no player approval was recorded",true)
+		local restored = ItemRackEvents[eventName]
+		if restored and not IsBundledScriptEvent(eventName,restored) then
+			saved[eventName] = ScriptApprovalRecord(eventName,restored,"retained")
+		end
 	end
+	ItemRackSettings = ItemRackSettings or {}
+	ItemRackSettings.RetainedScripts = saved
 	local stored = ItemRackUser and ItemRackUser.Events and ItemRackUser.Events.ScriptApprovals
 	if type(stored) == "table" then
 		for eventName in pairs(stored) do
@@ -1904,6 +1933,10 @@ function ItemRack.ProcessingFrameOnEvent(self,event,...)
 		local moving = false
 		local ok, res = pcall(function()
 			local speed = GetUnitSpeed and GetUnitSpeed("player")
+			-- Forever: a secret speed can't be compared while tainted; fall back to the movement event.
+			if issecretvalue and issecretvalue(speed) then
+				return nil
+			end
 			return speed and speed > 0
 		end)
 		if ok and res ~= nil then moving = res end
@@ -3165,24 +3198,12 @@ function ItemRack.ProcessBuffEvent()
 	end
 end
 
-local prevIcon, prevText
 function ItemRack.ReflectEventsRunning()
+	-- The broker always shows the active set. Event status has its own overlay.
+	if not ItemRackUser.Buttons[20] then return end
 	if ItemRackUser.EnableEvents=="ON" and next(ItemRackUser.Events.Enabled) then
-		-- if events enabled and an event is enabled, show gear icons on set and minimap button
-		if ItemRackUser.Buttons[20] then
-			ItemRackButton20Queue:Show()
-		end
-		prevIcon = ItemRack.Broker.icon
-		prevText = ItemRack.Broker.text
-		ItemRack.Broker.icon = [[Interface\AddOns\ItemRack\ItemRackGear]]
-		ItemRack.Broker.text = "..."
+		ItemRackButton20Queue:Show()
 	else
-		if ItemRackUser.Buttons[20] then
-			ItemRackButton20Queue:Hide()
-		end
-		if prevIcon then
-			ItemRack.Broker.icon = prevIcon
-			ItemRack.Broker.text = prevText
-		end
+		ItemRackButton20Queue:Hide()
 	end
 end

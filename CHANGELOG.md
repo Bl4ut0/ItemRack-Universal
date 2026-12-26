@@ -4,7 +4,17 @@ All notable changes to the TBC Anniversary port of ItemRack will be documented i
 
 ## [Development]
 
+- Titan Panel and other broker displays keep the active set name and icon when events refresh (#57).
+- Forever movement checks use movement events when speed is secret, avoiding blocked comparisons (#56, jgo-builder).
+
+- Search set icons by name or texture FileDataID from the first grid button. Custom scripts can change a saved set's icon with `ItemRack.SetIcon("Standard", 135940)`.
+
+- Equipment Manager linking accepts empty versus ignored slots when the saved items match. Conflicts identify the slot and both saved values.
+
+- Fixed an issue where logging out of an alt could delete a custom script event saved on another character.
+
 ### New Features
+- Sync now separates copying from linking. Select a set on either side or matching sets on both sides and click Link to start syncing. Unlink keeps both copies.
 - **Forever Equipment Manager** lets you select sets across pages in **Sets → Sync** to import, export, link or unlink them together. Matching copies can be linked without overwriting gear. Exports equip saved gear as needed. Both lists refresh while open.
 - Open the set editor from Sync to create or adjust a set, review incoming changes individually, or enable **Auto-link Equipment Manager sets** to create mirrors as you equip saved sets. Native equips can use linked ItemRack queues.
 - **Queue pause (#40)**: Pauses survive reload and logout, and the queue icon turns red while a pause applies.

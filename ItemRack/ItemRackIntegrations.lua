@@ -30,7 +30,7 @@ local function NativeSnapshot(id)
 		return nil, "Equipment Manager set data is unavailable."
 	end
 
-	local equip, count, skipped = {}, 0, 0
+	local equip, count, skipped, unavailable = {}, 0, 0, nil
 	for slot = 0, 19 do
 		local location, item = locations[slot], ids[slot]
 		if Plain(location, "number") and location ~= 1 then
@@ -40,13 +40,37 @@ local function NativeSnapshot(id)
 				equip[slot] = tostring(item)
 			else
 				skipped = skipped + 1
+				unavailable = unavailable or slot
 			end
 			if equip[slot] ~= nil then count = count + 1 end
 		end
 	end
 	if count == 0 then return nil, "No supported equipment slots to import." end
 	return { name = name, icon = Plain(icon, "number") and icon or 134400,
-		equip = equip, count = count, skipped = skipped }
+		equip = equip, count = count, skipped = skipped, unavailable = unavailable }
+end
+
+local function SlotValue(value)
+	if value == nil then return "ignored" end
+	return value == 0 and "empty" or tostring(value)
+end
+
+-- Only relax empty/ignored for initial pairing. Keep both slot policies intact
+-- and compare future native edits against the exact native snapshot.
+local function LinkConflict(name, gear, native)
+	if native.unavailable then
+		return name .. ": Blizzard item unavailable in slot " .. native.unavailable .. ". Retry after gear loads."
+	end
+	local shared = false
+	for slot=1,19 do
+		local a, b = gear[slot], native.equip[slot]
+		if (a or 0) ~= (b or 0) then
+			return ("%s: different gear in slot %d (ItemRack %s, Blizzard %s)."):format(
+				name, slot, SlotValue(a), SlotValue(b))
+		end
+		if a ~= nil and a == b then shared = true end
+	end
+	if not shared then return name .. ": no matching equipment slots." end
 end
 
 local SameGear, BaseGear
@@ -55,8 +79,9 @@ local function Import(id, preview, link)
 	if not snapshot then return reason end
 	if not preview and InCombatLockdown() then return "Import is available out of combat." end
 	if link then
-		if not ItemRack.CanLinkEquipmentManager() or snapshot.skipped > 0 or snapshot.equip[0] ~= nil then
-			return "This native set has unresolved or unsupported slots. Try Import Copy."
+		if snapshot.unavailable then return "Blizzard item unavailable in slot " .. snapshot.unavailable .. ". Retry after gear loads." end
+		if not ItemRack.CanLinkEquipmentManager() or snapshot.equip[0] ~= nil then
+			return "This native set has unresolved or unsupported slots. Try Import to ItemRack."
 		end
 		for _, set in pairs(ItemRackUser.Sets) do
 			if set.EquipmentManagerLink and set.EquipmentManagerLink.id == id then
@@ -65,8 +90,10 @@ local function Import(id, preview, link)
 		end
 		local existing = ItemRackUser.Sets[snapshot.name]
 		local gear = existing and existing.equip and BaseGear(existing)
-		if gear and not existing.EquipmentManagerLink and SameGear(gear, snapshot.equip) then
-			existing.EquipmentManagerLink = { id=id, gear=snapshot.equip, icon=snapshot.icon }
+		if gear and not existing.EquipmentManagerLink then
+			local conflict = LinkConflict(snapshot.name, gear, snapshot)
+			if conflict then return conflict end
+			existing.EquipmentManagerLink = { id=id, gear=snapshot.equip, sourceGear=gear, icon=snapshot.icon }
 			existing.SkipEquipmentManagerAutoLink = nil
 			return "Linked existing ItemRack set " .. snapshot.name .. ".", true
 		end
@@ -139,7 +166,7 @@ local function Export(name, linkNew, link, allowExisting)
 			or native.icon ~= link.icon or not SameGear(native.equip, link.gear) then
 			return "The linked Equipment Manager set has changed. Review it before saving."
 		end
-		if SameGear(expected, link.gear) and (set.icon or 134400) == link.icon then return end
+		if SameGear(expected, link.sourceGear or link.gear) and (set.icon or 134400) == link.icon then return end
 	else
 		local ids = Read(api, "GetEquipmentSetIDs")
 		if not Plain(ids, "table") then return "Equipment Manager set list is unavailable." end
@@ -153,13 +180,13 @@ local function Export(name, linkNew, link, allowExisting)
 							return "That Equipment Manager set is already linked."
 						end
 					end
-					local native = NativeSnapshot(id)
-					if native and native.skipped == 0 and SameGear(native.equip, expected) then
-						set.EquipmentManagerLink = { id=id, gear=native.equip, icon=native.icon }
-						set.SkipEquipmentManagerAutoLink = nil
-						return "Linked the existing Equipment Manager set " .. name .. ".", true
-					end
-					return "The two sets named " .. name .. " have different gear. Rename one to keep both and create a mirror."
+					local native, reason = NativeSnapshot(id)
+					if not native then return reason end
+					local conflict = LinkConflict(name, expected, native)
+					if conflict then return conflict end
+					set.EquipmentManagerLink = { id=id, gear=native.equip, sourceGear=expected, icon=native.icon }
+					set.SkipEquipmentManagerAutoLink = nil
+					return "Linked the existing Equipment Manager set " .. name .. ".", true
 				end
 				return "Equipment Manager already has a set named " .. nativeName .. "."
 			end
@@ -215,10 +242,12 @@ local function Export(name, linkNew, link, allowExisting)
 	if link or linkNew then
 		local id = link and link.id or Read(api, "GetEquipmentSetID", name)
 		local native = Plain(id, "number") and NativeSnapshot(id)
-		if not native or native.name ~= name or native.skipped > 0 or not SameGear(native.equip, expected) then
+		if not native or native.name ~= name then
 			return "Could not verify the Equipment Manager copy for " .. name .. "."
 		end
-		set.EquipmentManagerLink = { id = id, gear = native.equip, icon = native.icon }
+		local conflict = LinkConflict(name, expected, native)
+		if conflict then return conflict end
+		set.EquipmentManagerLink = { id = id, gear = native.equip, sourceGear=expected, icon = native.icon }
 		return "Equipment Manager mirror saved for " .. name .. ".", true
 	end
 	return "Export requested for " .. name .. ". Check the Equipment Manager or run /itemrack integration list.", true
@@ -316,7 +345,7 @@ local function PromptNativeChange(name, set, link, snapshot, activate)
 					if link.gear[slot] ~= native.equip[slot] then set.equip[slot] = native.equip[slot] end
 				end
 				set.icon = native.icon
-				set.EquipmentManagerLink = { id = link.id, gear = native.equip, icon = native.icon }
+				set.EquipmentManagerLink = { id = link.id, gear = native.equip, sourceGear=BaseGear(set), icon = native.icon }
 				ItemRack:FireItemRackEvent("ITEMRACK_SET_SAVED", name, true)
 			end
 			if activate then ItemRack.EquipSet(name) end

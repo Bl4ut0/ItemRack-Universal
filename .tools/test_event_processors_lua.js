@@ -911,6 +911,44 @@ check(ItemRackUser.Events.Enabled.Swimming == nil and _G.TamperedSwim == nil,
 check(customRan == 1 and inventory[13] == "Swim13",
   "swimming-regression: approved non-canonical Script event on MIRROR_TIMER_START must continue executing normally")
 
+reset()
+local comparisons = 0
+movingSpeed = setmetatable({}, {__lt=function() comparisons=comparisons+1; error("secret comparison") end})
+function issecretvalue(value) return rawequal(value,movingSpeed) end
+local fallbackMoving = ItemRack.IsPlayerMoving
+${extractFunction('ItemRack/ItemRack.lua','ItemRack.IsPlayerMoving')}
+ItemRack.ProcessingFrameOnEvent(nil,"PLAYER_STARTED_MOVING")
+assert(fallbackMoving() and ItemRack.IsPlayerMoving())
+ItemRack.ProcessingFrameOnEvent(nil,"PLAYER_STOPPED_MOVING")
+assert(not fallbackMoving() and not ItemRack.IsPlayerMoving())
+check(comparisons==0,"forever-secret-speed-56: even caught comparisons are blocked")
+issecretvalue=nil
+movingSpeed=7
+check(fallbackMoving() and ItemRack.IsPlayerMoving(),"normal speed on legacy clients")
+
+local indicator
+ItemRackButton20Queue={Show=function() indicator=true end,Hide=function() indicator=false end}
+ItemRackUser.Buttons={[20]=true}
+ItemRackUser.Events.Enabled.Mounted=true
+ItemRackUser.CurrentSet="HEAL"
+ItemRackUser.Sets.HEAL={icon=135940}
+local LDB={NewDataObject=function(_,_,data) return data end}
+local LDBIcon={Register=function() end}
+ItemRack.ShowMinimap=function() end
+ItemRack.ReflectLock=function() end
+${extractFunction('ItemRack/ItemRack.lua','ItemRack.GetTextureBySlot')}
+${extractFunction('ItemRack/ItemRack.lua','ItemRack.InitBroker')}
+ItemRack.InitBroker()
+ItemRack.ReflectEventsRunning()
+check(indicator and ItemRack.Broker.text=="HEAL" and ItemRack.Broker.icon==135940,
+ "titan-broker-57: active events must preserve the saved set at login")
+ItemRack.Broker.text,ItemRack.Broker.icon="Tank",132341
+ItemRack.ReflectEventsRunning()
+ItemRack.ReflectEventsRunning()
+ItemRackUser.EnableEvents="OFF"
+ItemRack.ReflectEventsRunning()
+check(indicator==false and ItemRack.Broker.text=="Tank" and ItemRack.Broker.icon==132341,
+ "titan-broker-57: event refresh must never restore stale broker data")
 print(string.format("[EVENT PROCESSORS LUA] %d deterministic processor checks passed.",checks))
 `, 'event-processors');
 

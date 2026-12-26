@@ -113,3 +113,20 @@ Release builds are exported from immutable Git commits. The only supported artif
 - Anniversary and universal maintenance: **Bl4ut0**
 
 This project builds on [ItemRack Classic](https://www.curseforge.com/wow/addons/itemrack-classic) and preserves the original addon's license.
+
+### Community contributions
+
+The links below point to the original submissions, including fixes first incorporated through maintainer commits.
+
+| Contributor | Contribution | Original work |
+|---|---|---|
+| [UDrew](https://github.com/UDrew) | Zone detection, gear restoration, cooldowns, casting and mount handling | [#2](https://github.com/Bl4ut0/ItemRack-Universal/pull/2), [#3](https://github.com/Bl4ut0/ItemRack-Universal/pull/3), [#7](https://github.com/Bl4ut0/ItemRack-Universal/pull/7), [#10](https://github.com/Bl4ut0/ItemRack-Universal/pull/10), [#11](https://github.com/Bl4ut0/ItemRack-Universal/pull/11), [#12](https://github.com/Bl4ut0/ItemRack-Universal/pull/12), [#13](https://github.com/Bl4ut0/ItemRack-Universal/pull/13) |
+| [joaoparada10](https://github.com/joaoparada10) | Restore gear after dismounting | [#14](https://github.com/Bl4ut0/ItemRack-Universal/pull/14) · [Original commit](https://github.com/Bl4ut0/ItemRack-Universal/commit/dc2ab00800a3f9e3b9b1e0b3f95f65a47372e4bc) |
+| [Hamdor](https://github.com/Hamdor) | Combat keybinding activation | [#20](https://github.com/Bl4ut0/ItemRack-Universal/pull/20) · [Original commit](https://github.com/Bl4ut0/ItemRack-Universal/commit/7787f2d3d5394a41fa90e7401056a389078a7be0) |
+| [samwestb](https://github.com/samwestb) | Trinket cooldown proxies and queue diagnostics | [#23](https://github.com/Bl4ut0/ItemRack-Universal/pull/23), [#25](https://github.com/Bl4ut0/ItemRack-Universal/pull/25) · [Original diagnostic fix](https://github.com/Bl4ut0/ItemRack-Universal/commit/1d7a0f52bac3bc575ef007039b7381dd9593fe3e) |
+| [msromike](https://github.com/msromike) | Flyout direction, binding saves at login and docked menu hover | [#26](https://github.com/Bl4ut0/ItemRack-Universal/pull/26), [#28](https://github.com/Bl4ut0/ItemRack-Universal/pull/28), [#55](https://github.com/Bl4ut0/ItemRack-Universal/pull/55) |
+| [oliome](https://github.com/oliome) | Native trinket pings | [#51](https://github.com/Bl4ut0/ItemRack-Universal/pull/51) |
+| [DevilinAus](https://github.com/DevilinAus) | Forever bank tabs and the smart equip command | [#53](https://github.com/Bl4ut0/ItemRack-Universal/pull/53), [#54](https://github.com/Bl4ut0/ItemRack-Universal/pull/54) |
+| [jgo-builder](https://github.com/jgo-builder) | Co-author of the Forever movement speed fix with Cursor Agent | [#56](https://github.com/Bl4ut0/ItemRack-Universal/pull/56) · [Original co-authored commit](https://github.com/Bl4ut0/ItemRack-Universal/commit/155c2c14354d41b0559a675e512dc76360491a61) |
+
+Thanks also to [JanBlahout](https://github.com/Bl4ut0/ItemRack-Universal/pull/9) for proposing right-click trinket use and [kaidobit](https://github.com/Bl4ut0/ItemRack-Universal/pull/36) for the shared queue proposal. Universal implements these features differently.

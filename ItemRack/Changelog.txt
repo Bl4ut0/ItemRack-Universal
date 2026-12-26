@@ -1,7 +1,13 @@
 __ Development __
+- Fixed event refreshes replacing the active Titan Panel set with "..." (#57).
+- Avoid blocked secret movement speed comparisons on Forever (#56, jgo-builder).
+- Click the first icon in Sets to search by name or FileDataID. Scripts can use ItemRack.SetIcon("Standard", 135940).
+- Link matching items despite empty versus ignored slots. Real mismatches now show the slot and both saved values.
+- Sync now has Link and Unlink alongside the two import directions. Import copies only. Link starts sync.
 - Forever Sync can import, export, link or unlink multiple sets across pages. Use New Set or Edit Set to open the set editor.
+- Fixed an issue where logging out of an alt could delete a custom script event saved on another character.
 - Sync refreshes both lists while open, equips gear before export when needed, and links matching existing copies.
-- Equipment Manager Sync now lists both catalogs and supports Import & Sync from a Blizzard set.
+- Equipment Manager Sync lists both catalogs and can link directly from a Blizzard set.
 - Interrupted set swaps: cancel cleanly if a set is no longer available when the swap resumes, instead of repeating a Lua error.
 - Swimming gear restore (#47): keep the normal gear as the restore target when swimming starts before dismount gear finishes swapping.
 - Forever Equipment Manager: mirror a worn ItemRack set and confirm incoming changes or follow up with linked ItemRack queues after a native equip. Use Sets > Sync for one set, or turn on Auto-link Equipment Manager sets in Options.
