@@ -63,6 +63,16 @@ hard to reproduce manually on a character with only a few saved sets.
 
 ## User-report regression workflow
 
+December 26, 2026 #57 beta1 follow-up: eusi reported that Titan Panel
+retained its initial label while broker text changed. The named case
+`titan-launcher-label-57` in `.tools/test_event_processors_lua.js` models a
+label-driven launcher using production initialization and set recognition:
+login, changed gear, unresolved inventory, hybrid/custom and no active set.
+It failed before the label update. The reporter confirmed the label approach
+in game; native Titan rendering still needs acceptance on the integrated fix.
+The gloves disable/save/re-enable icon workaround does not establish why the
+set was not recognized; no gear-matching change is included.
+
 December 26, 2026. In `.tools/test_event_processors_lua.js`, `forever-secret-speed-56`
 counts attempted comparisons even inside pcall in both movement readers and
 the movement handler. `titan-broker-57` models the reported HEAL set with events

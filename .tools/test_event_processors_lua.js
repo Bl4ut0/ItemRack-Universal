@@ -952,6 +952,72 @@ check(indicator==false and ItemRack.Broker.text=="Tank" and ItemRack.Broker.icon
 print(string.format("[EVENT PROCESSORS LUA] %d deterministic processor checks passed.",checks))
 `, 'event-processors');
 
+// A label-driven launcher models the Titan follow-up in issue #57.
+runLua(String.raw`
+_G.CUSTOM = "Custom"
+local wornSet = "Heal"
+local displayedLabel
+local dataFields
+local LDB = {
+  NewDataObject = function(_, _, data)
+    dataFields = data
+    displayedLabel = data.label or data.text
+    return setmetatable({}, {
+      __index = data,
+      __newindex = function(_, key, value)
+        data[key] = value
+        if key == "label" then displayedLabel = value end
+      end,
+    })
+  end,
+}
+local LDBIcon = { Register = function() end }
+ItemRackSettings = {}
+ItemRackUser = {
+  CurrentSet = "Heal", EnableQueues = "OFF", EnablePerSetQueues = "OFF",
+  Sets = {
+    Heal = { icon = 135940, equip = { [10] = "H" } },
+    Tank = { icon = 132341, equip = { [10] = "T" } },
+  }
+}
+ItemRack = {
+  ShowMinimap = function() end,
+  ReflectLock = function() end,
+  IsSetEquipped = function(name) return wornSet == name end,
+}
+${extractFunction('ItemRack/ItemRack.lua', 'ItemRack.InitBroker')}
+${extractFunction('ItemRack/ItemRack.lua', 'ItemRack.GetTextureBySlot')}
+${extractFunction('ItemRack/ItemRack.lua', 'ItemRack.UpdateCurrentSet')}
+ItemRack.InitBroker()
+assert(displayedLabel == "Heal", "titan-launcher-label-57: initial display")
+wornSet = "Tank"
+ItemRack.UpdateCurrentSet()
+assert(ItemRack.Broker.text == "Tank" and ItemRack.Broker.icon == 132341,
+  "titan-launcher-label-57: recognized tank set")
+assert(displayedLabel == "Tank", "titan-launcher-label-57: label driven display must follow set changes")
+assert(dataFields.label == dataFields.text, "titan-launcher-label-57: broker fields agree")
+ItemRack.UnresolvedEquippedSlots = {[10]=true}
+wornSet = "Heal"
+ItemRack.UpdateCurrentSet()
+assert(displayedLabel == "Tank", "titan-launcher-label-57: unresolved inventory preserves label")
+ItemRack.UnresolvedEquippedSlots = {}
+ItemRackUser.EnablePerSetQueues = "ON"
+ItemRackUser.EnableQueues = "ON"
+ItemRack.QueueStateReady = true
+ItemRack.UpdateCurrentSet()
+assert(displayedLabel == "Tank (Heal)" and ItemRack.Broker.text == displayedLabel,
+  "titan-launcher-label-57: hybrid label follows broker text")
+wornSet = nil
+ItemRack.UpdateCurrentSet()
+assert(displayedLabel == "Custom" and ItemRack.Broker.text == displayedLabel,
+  "titan-launcher-label-57: custom label follows broker text")
+ItemRackUser.CurrentSet = nil
+ItemRack.InitBroker()
+assert(displayedLabel == "ItemRack" and dataFields.label == dataFields.text,
+  "titan-launcher-label-57: initial label without a selected set")
+print("[TITAN LAUNCHER LABEL] titan-launcher-label-57 passed.")
+`, 'titan-launcher-label-57');
+
 // Verify ItemRack.lua's top-level Forever GetNumSpecGroups -> GetNumTalentGroups shim directly
 const coreSource = fs.readFileSync('ItemRack/ItemRack.lua', 'utf8');
 const shimMatch = /(if not GetActiveTalentGroup[\s\S]*?elseif _G\.GetNumSpecGroups then[\s\S]*?end\s*\nend)/.exec(coreSource);
