@@ -1,4 +1,6 @@
 __ Development __
+
+__ New in 4.61-beta1 - By Bl4ut0 __
 - Fixed event refreshes replacing the active Titan Panel set with "..." (#57).
 - Avoid blocked secret movement speed comparisons on Forever (#56, jgo-builder).
 - Click the first icon in Sets to search by name or FileDataID. Scripts can use ItemRack.SetIcon("Standard", 135940).
@@ -20,6 +22,7 @@ __ Development __
 - Smart equip: /itemrack smartequip <set name> follows the normal set-menu action, including bank transfers.
 
 - Native trinket pings: hover an equipped-trinket button or a trinket inside a normal/pinned flyout and use your normal ping key on supported clients (including Forever/Camelot). No extra keybind or setting is needed.
+
 __ New in 4.60 - By Bl4ut0 __
 - Forever bank: ItemRack now uses the bank tabs (tab 6 is the main bank) instead of the Classic bank containers, so bank transfers use the real contents.
 

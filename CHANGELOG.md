@@ -4,6 +4,8 @@ All notable changes to the TBC Anniversary port of ItemRack will be documented i
 
 ## [Development]
 
+
+## [4.61-beta1] - 2026-12-26
 - Titan Panel and other broker displays keep the active set name and icon when events refresh (#57).
 - Forever movement checks use movement events when speed is secret, avoiding blocked comparisons (#56, jgo-builder).
 
