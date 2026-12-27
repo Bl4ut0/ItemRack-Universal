@@ -1,4 +1,5 @@
 __ Development __
+- Titan Panel: keep the displayed set name current when gear changes (#57, follow-up).
 
 __ New in 4.61-beta1 - By Bl4ut0 __
 - Fixed event refreshes replacing the active Titan Panel set with "..." (#57).

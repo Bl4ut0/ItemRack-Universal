@@ -3,6 +3,7 @@
 All notable changes to the TBC Anniversary port of ItemRack will be documented in this file.
 
 ## [Development]
+- Titan Panel launcher labels now follow the active set, including hybrid and custom gear states (#57, follow-up).
 
 
 ## [4.61-beta1] - 2026-12-26

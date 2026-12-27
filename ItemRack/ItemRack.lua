@@ -3462,6 +3462,8 @@ function ItemRack.UpdateCurrentSet()
 		else
 			ItemRack.Broker.text = setname
 		end
+		-- Label-driven LDB launchers (such as Titan Panel) also need the current display name.
+		ItemRack.Broker.label = ItemRack.Broker.text
 	end
 
 	if ItemRack.RefreshCustomItemIcons then ItemRack.RefreshCustomItemIcons() end
@@ -8466,9 +8468,11 @@ end
 function ItemRack.InitBroker()
 	local name = ItemRackUser.CurrentSet
 	local active = name and ItemRackUser.Sets[name]
+	local displayName = active and name or "ItemRack"
 	ItemRack.Broker = LDB:NewDataObject("ItemRack", {
 		type = "launcher",
-		text = active and name or "ItemRack",
+		text = displayName,
+		label = displayName,
 		icon = active and active.icon or [[Interface\AddOns\ItemRack\ItemRackIcon]],
 		OnClick = ItemRack.MinimapOnClick,
 		OnTooltipShow = ItemRack.MinimapOnEnter,
