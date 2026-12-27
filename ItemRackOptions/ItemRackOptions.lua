@@ -305,6 +305,7 @@ function ItemRackOpt.OnLoad(self)
 		{type="check",optset=ItemRackSettings,variable="AllowEmpty",label="Allow empty slots",tooltip="Add an empty slot to menus of equipped items."},
 		{type="check",optset=ItemRackSettings,variable="AllowHidden",label="Allow hidden items",tooltip="Enable Alt+clicking of menu items to hide/show them in the menu.  Hold Alt as you enter a menu to show all."},
 		{type="check",optset=ItemRackSettings,variable="HideTradables",label="Hide non-soulbound items",tooltip="Filter bag/bank item candidates from item breakouts unless they are soulbound. Does not delete items or remove them from saved sets."},
+		{type="check",optset=ItemRackSettings,variable="HideEquipped",label="Hide equipped items",tooltip="Hide bag/bank items from item breakouts when an identical copy is already equipped in that slot."},
 		{type="check",optset=ItemRackUser,variable="CustomMenuIcons",label="Custom icons in item flyouts",tooltip="Show queue item icons in quick-access and character-sheet item flyouts. Set editing keeps original icons."},
 
 		{type="label",label="Character Sheet"},
@@ -1921,7 +1922,7 @@ function ItemRackOpt.OptListCheckButtonOnClick(self,override)
 		ItemRack.WriteButtonCooldowns()
 		ItemRack.WriteMenuCooldowns()
 	elseif opt.variable=="KeepMenuOpen" or opt.variable=="TrinketMenuMode" or opt.variable=="AnchorOther"
-	or opt.variable=="AllowEmpty" or opt.variable=="AllowHidden" or opt.variable=="HideTradables" or opt.variable=="SetMenuWrap" then
+	or opt.variable=="AllowEmpty" or opt.variable=="AllowHidden" or opt.variable=="HideTradables" or opt.variable=="HideEquipped" or opt.variable=="SetMenuWrap" then
 		if ItemRack.SyncPinnedMenu then ItemRack.SyncPinnedMenu() end
 	elseif opt.variable=="LargeNumbers" then
 		ItemRack.ReflectCooldownFont()

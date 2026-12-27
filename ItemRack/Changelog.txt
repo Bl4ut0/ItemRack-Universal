@@ -1,4 +1,5 @@
 __ Development __
+- Hide equipped items in breakouts: added an optional Config setting (off by default) to hide bag/bank items from a slot's breakout menu when an identical copy is already equipped in that slot.
 - Titan Panel: keep the displayed set name current when gear changes (#57, follow-up).
 
 __ New in 4.61-beta1 - By Bl4ut0 __

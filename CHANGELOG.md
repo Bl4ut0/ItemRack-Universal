@@ -3,6 +3,7 @@
 All notable changes to the TBC Anniversary port of ItemRack will be documented in this file.
 
 ## [Development]
+- **Hide equipped items in breakouts**: Added an optional **Hide equipped items** setting (off by default) under **Config** to hide bag/bank items from a slot's breakout menu when an identical copy is already equipped in that slot.
 - Titan Panel launcher labels now follow the active set, including hybrid and custom gear states (#57, follow-up).
 
 

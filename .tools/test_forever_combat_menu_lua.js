@@ -1626,3 +1626,86 @@ check(not sawTradable and sawConjured,
 
 print(string.format('[ISSUE 42 FOREVER SNAPSHOT PERF LUA] %d batching, skip-cache, tooltip-isolation and soulbound checks passed.', checks))
 `, 'issue-42-forever-snapshot-refresh-and-tooltip-isolation');
+
+runLua(String.raw`
+ItemRack = {
+  Menu = {},
+  SlotInfo = {
+    [13] = { name = "Trinket0Slot", INVTYPE_TRINKET = 1, other = 14 },
+    [14] = { name = "Trinket1Slot", INVTYPE_TRINKET = 1, other = 13 },
+  },
+  GetID = function(bag, slot)
+    if slot == nil then
+      return worn[bag] or 0
+    end
+    return (bags[bag] and bags[bag][slot]) or 0
+  end,
+  GetInfoByID = function(id)
+    if id == 0 or id == nil then return nil, nil, nil end
+    return "Trinket", "icon", "INVTYPE_TRINKET"
+  end,
+  PlayerCanWear = function() return true end,
+  IsSoulbound = function() return 1 end,
+  IsHidden = function() return false end,
+  AddToMenu = function(itemID) table.insert(ItemRack.Menu, itemID) end,
+  AlreadyInMenu = function() return false end,
+  SameID = function(a, b) return a == b end,
+  MenuDiagnosticValue = function(v) return v end,
+  MenuDiagnosticReject = function() end,
+}
+ItemRackSettings = { AllowEmpty = "OFF", AllowHidden = "ON", HideTradables = "OFF", HideEquipped = "OFF" }
+worn = { [13] = "19024:0:0:0:0:0:0:0", [14] = "22268:0:0:0:0:0:0:0" }
+bags = {
+  [0] = {
+    "22268:0:0:0:0:0:0:0", -- identical copy of slot 14 trinket
+    "22268:1:0:0:0:0:0:0", -- distinct variant (different enchant/suffix)
+    "18820:0:0:0:0:0:0:0", -- other trinket
+  },
+  [1] = {}, [2] = {}, [3] = {}, [4] = {},
+}
+function GetContainerNumSlots(b) return bags[b] and #bags[b] or 0 end
+function GetContainerItemID() return nil end
+function IsAltKeyDown() return false end
+function GetTime() return 100 end
+function UnitLevel() return 60 end
+function GetNumSkillLines() return 10 end
+
+${['ShouldHideEquippedMenuItem', 'ConsiderMenuCandidate', 'DiscoverEquipmentMenuItems',
+  'MenuSnapshotInputs', 'SameMenuSnapshotInputs']
+  .map(n => extractFunction(coreFile, `ItemRack.${n}`)).join('\n')}
+
+local function contains(list, target)
+  for _, v in ipairs(list) do
+    if v == target then return true end
+  end
+  return false
+end
+
+-- Default HideEquipped=OFF keeps identical bag duplicate in slot 14 menu
+ItemRack.Menu = {}
+ItemRack.DiscoverEquipmentMenuItems(14, nil)
+assert(contains(ItemRack.Menu, "22268:0:0:0:0:0:0:0"), "HideEquipped=OFF must keep bag duplicate")
+assert(contains(ItemRack.Menu, "22268:1:0:0:0:0:0:0"), "HideEquipped=OFF must keep variant")
+assert(contains(ItemRack.Menu, "18820:0:0:0:0:0:0:0"), "HideEquipped=OFF must keep other trinket")
+
+local snapOff = ItemRack.MenuSnapshotInputs()
+
+-- HideEquipped=ON hides identical bag duplicate for slot 14 only
+ItemRackSettings.HideEquipped = "ON"
+local snapOn = ItemRack.MenuSnapshotInputs()
+assert(not ItemRack.SameMenuSnapshotInputs(snapOff, snapOn),
+  "SameMenuSnapshotInputs must detect HideEquipped toggle")
+
+ItemRack.Menu = {}
+ItemRack.DiscoverEquipmentMenuItems(14, nil)
+assert(not contains(ItemRack.Menu, "22268:0:0:0:0:0:0:0"), "HideEquipped=ON must hide identical equipped duplicate in slot 14")
+assert(contains(ItemRack.Menu, "22268:1:0:0:0:0:0:0"), "HideEquipped=ON must keep distinct variant in slot 14")
+assert(contains(ItemRack.Menu, "18820:0:0:0:0:0:0:0"), "HideEquipped=ON must keep other trinket in slot 14")
+
+-- Slot 13 has a different trinket equipped, so slot 13 still shows 22268
+ItemRack.Menu = {}
+ItemRack.DiscoverEquipmentMenuItems(13, nil)
+assert(contains(ItemRack.Menu, "22268:0:0:0:0:0:0:0"), "HideEquipped=ON must not hide slot 14 item from slot 13 menu")
+
+print("[HIDE EQUIPPED MENU ITEMS LUA] Default OFF, ON filtering, variant preservation, paired slot, and snapshot fingerprint checks passed.")
+`, 'hide-equipped-menu-items');

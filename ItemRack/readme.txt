@@ -497,6 +497,9 @@ Breakouts & Flyout Menus:
   entries.
 * Hide non-soulbound items [Account-wide; Fresh-profile default: OFF] Omits currently
   tradable gear from equipment flyouts.
+* Hide equipped items [Account-wide; Fresh-profile default: OFF] Omits bag and bank
+  items from a slot's breakout menu when an identical copy is already equipped in
+  that slot.
 * Custom icons in item flyouts [Character-specific; Fresh-profile default: OFF]
   Shows queue custom icons in quick-access and character-sheet flyouts; set
   editing continues to show the real item artwork.

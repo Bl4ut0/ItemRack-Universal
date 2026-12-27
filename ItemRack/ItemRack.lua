@@ -582,6 +582,7 @@ ItemRackSettings = {
 	CooldownFont = "FRIZQT__.TTF", -- client font file for large cooldown numbers
 	AllowEmpty = "ON", -- allow empty slot as a choice in menus
 	HideTradables = "OFF", -- allow non-soulbound gear to appear in menu
+	HideEquipped = "OFF", -- hide bag/bank items identical to the item already equipped in that slot
 	AllowHidden = "ON", -- allow the ability to hide items/sets in the menu with alt+click
 	ShowMinimap = "ON", -- whether to show the minimap button
 	TrinketMenuMode = "OFF", -- whether to merge top/bottom trinkets to one menu (leftclick=top,rightclick=bottom)
@@ -5086,6 +5087,7 @@ function ItemRack.BeginMenuDiagnostic(slot,menuInclude,source)
 		owner=ItemRack.MenuDiagnosticValue(ItemRack.menuDockedTo),
 		allowHidden=ItemRack.MenuDiagnosticValue(ItemRackSettings.AllowHidden),
 		hideTradables=ItemRack.MenuDiagnosticValue(ItemRackSettings.HideTradables),
+		hideEquipped=ItemRack.MenuDiagnosticValue(ItemRackSettings.HideEquipped),
 		customMenuIcons=ItemRack.MenuDiagnosticValue(ItemRackUser.CustomMenuIcons),
 		stage="begin", completed=false, visited=0,missingIDs=0,missingMetadata=0,
 		emptyBagSlots=0,unresolvedLinks=0,idProviderUnavailable=0,nonEquipment=0,
@@ -5303,6 +5305,22 @@ function ItemRack.RestoreMenuSnapshot(id,menuInclude)
 	return true
 end
 
+function ItemRack.ShouldHideEquippedMenuItem(slotID,itemID,wornID)
+	if not (ItemRackSettings and ItemRackSettings.HideEquipped=="ON") then
+		return false
+	end
+	if not itemID or itemID==0 then
+		return false
+	end
+	if wornID==nil then
+		wornID = ItemRack.GetID(slotID)
+	end
+	if not wornID or wornID==0 then
+		return false
+	end
+	return ItemRack.SameID(wornID,itemID) and true or false
+end
+
 function ItemRack.ConsiderMenuCandidate(id,bag,position,diagnostic)
 	if diagnostic then
 		diagnostic.visited=diagnostic.visited+1
@@ -5347,6 +5365,11 @@ function ItemRack.ConsiderMenuCandidate(id,bag,position,diagnostic)
 	if diagnostic then diagnostic.stage="soulbound_filter" end
 	if ItemRackSettings.HideTradables~="OFF" and not ItemRack.IsSoulbound(bag,position) then
 		ItemRack.MenuDiagnosticReject(diagnostic,"soulboundRejected",itemID)
+		return
+	end
+	if diagnostic then diagnostic.stage="equipped_filter" end
+	if ItemRack.ShouldHideEquippedMenuItem and ItemRack.ShouldHideEquippedMenuItem(id,itemID) then
+		ItemRack.MenuDiagnosticReject(diagnostic,"equippedRejected",itemID)
 		return
 	end
 	if id==0 and ItemRack.AlreadyInMenu(itemID) then
@@ -5469,6 +5492,7 @@ function ItemRack.MenuSnapshotInputs()
 		allowEmpty = ItemRackSettings and ItemRackSettings.AllowEmpty or nil,
 		allowHidden = allowHidden,
 		hideTradables = hideTradables,
+		hideEquipped = ItemRackSettings and ItemRackSettings.HideEquipped or nil,
 		altDown = (allowHidden == "ON" and IsAltKeyDown and select(2, pcall(IsAltKeyDown))) and true or false,
 		canWearOffHand = ItemRack.CanWearOneHandOffHand and true or false,
 		level = (UnitLevel and select(2, pcall(UnitLevel, "player"))) or 0,
@@ -5488,6 +5512,7 @@ function ItemRack.SameMenuSnapshotInputs(prev, curr)
 	or prev.allowEmpty ~= curr.allowEmpty
 	or prev.allowHidden ~= curr.allowHidden
 	or prev.hideTradables ~= curr.hideTradables
+	or prev.hideEquipped ~= curr.hideEquipped
 	or prev.altDown ~= curr.altDown
 	or prev.canWearOffHand ~= curr.canWearOffHand
 	or prev.level ~= curr.level
@@ -5537,6 +5562,7 @@ function ItemRack.RefreshMenuSnapshotsBatch(slotsToRefresh, reason, precomputedI
 	local allowHiddenOff = (ItemRackSettings.AllowHidden == "OFF")
 	local altDown = (not allowHiddenOff and IsAltKeyDown and IsAltKeyDown()) and true or false
 	local hideTradablesActive = (ItemRackSettings.HideTradables ~= "OFF")
+	local hideEquippedActive = (ItemRackSettings.HideEquipped == "ON")
 
 	local function isAllowedByHidden(itemID)
 		return allowHiddenOff or altDown or not ItemRack.IsHidden(itemID)
@@ -5616,6 +5642,11 @@ function ItemRack.RefreshMenuSnapshotsBatch(slotsToRefresh, reason, precomputedI
 		if d then d.stage = "soulbound_filter" end
 		if hideTradablesActive and not isSoulbound then
 			ItemRack.MenuDiagnosticReject(d, "soulboundRejected", itemID)
+			return
+		end
+		if d then d.stage = "equipped_filter" end
+		if hideEquippedActive and ItemRack.ShouldHideEquippedMenuItem and ItemRack.ShouldHideEquippedMenuItem(id, itemID, getWorn(id)) then
+			ItemRack.MenuDiagnosticReject(d, "equippedRejected", itemID)
 			return
 		end
 		if id == 0 then
@@ -9544,6 +9575,7 @@ function ItemRack.SlashHandler(arg1)
 				{ name = "ItemRackSettings.AllowEmpty", val = ItemRackSettings.AllowEmpty },
 				{ name = "ItemRackSettings.AllowHidden", val = ItemRackSettings.AllowHidden },
 				{ name = "ItemRackSettings.HideTradables", val = ItemRackSettings.HideTradables },
+				{ name = "ItemRackSettings.HideEquipped", val = ItemRackSettings.HideEquipped },
 				{ name = "ItemRackSettings.DisableAltClick", val = ItemRackSettings.DisableAltClick },
 				
 				-- Cooldown Settings
