@@ -2637,7 +2637,7 @@ function ItemRack.ProcessBiomeEvent(reason)
 		local eventData = ItemRackEvents[eventName]
 		local excluded = (eventData.NotInPVP and (instanceType == "arena" or instanceType == "pvp"))
 			or (eventData.NotInPVE and (instanceType == "party" or instanceType == "raid" or instanceType == "none"))
-			or (eventData.OutOfCombatOnly and InCombatLockdown and InCombatLockdown())
+			or (eventData.OutOfCombatOnly and ((InCombatLockdown and InCombatLockdown()) or ItemRack.inCombat))
 		local matched = not excluded and ItemRack.HasBiomeMatch(eventData.Biomes, activeBiomes)
 		local ownsFrame = state.byEvent[eventName] ~= nil
 		if matched then
@@ -2706,7 +2706,8 @@ function ItemRack.EvaluateDualStateEvents()
 				end
 			end
 		end
-		if allActive and eventData.OutOfCombatOnly and InCombatLockdown and InCombatLockdown() then
+		if allActive and eventData.OutOfCombatOnly
+		and ((InCombatLockdown and InCombatLockdown()) or ItemRack.inCombat) then
 			allActive = false
 		end
 		local ownsFrame = state.byEvent[eventName] ~= nil

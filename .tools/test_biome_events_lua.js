@@ -1,4 +1,4 @@
-const { runLua } = require('./lib/lua_harness');
+const { extractFunction, runLua } = require('./lib/lua_harness');
 const fs = require('fs');
 
 runLua(String.raw`
@@ -105,6 +105,8 @@ end
 ${fs.readFileSync('ItemRack/ItemRackBiomesForever.lua', 'utf8')}
 ${fs.readFileSync('ItemRack/ItemRackEventState.lua', 'utf8')}
 ${fs.readFileSync('ItemRack/ItemRackEvents.lua', 'utf8')}
+${extractFunction('ItemRack/ItemRack.lua', 'ItemRack.OnEnteringCombat')}
+${extractFunction('ItemRack/ItemRack.lua', 'ItemRack.RunAllEvents')}
 
 ItemRack.InitEvents()
 
@@ -181,6 +183,22 @@ inCombat = true
 ItemRack.ProcessBiomeEvent('PLAYER_REGEN_DISABLED')
 check(not ItemRackEvents.CitySocial.Active,
   'social: entering combat with OutOfCombatOnly must deactivate CitySocial')
+
+-- Production combat enter/exit never used to re-evaluate Biome events.
+inCombat = false
+ItemRack.ProcessBiomeEvent('ZONE_CHANGED_NEW_AREA')
+check(ItemRackEvents.CitySocial.Active == true and inventory[15] == 'SocialCloak15',
+  'social: leaving the combat fixture must restore CitySocial before the production path check')
+inCombat = true
+ItemRack.OnEnteringCombat()
+check(not ItemRackEvents.CitySocial.Active,
+  'social: OnEnteringCombat must drop an OutOfCombatOnly biome set')
+inCombat = false
+ItemRack.inCombat = nil
+ItemRack.RunAllEvents('OnLeavingCombatOrDeath')
+ItemRack.TryReconcileEventFrames(true)
+check(ItemRackEvents.CitySocial.Active == true and inventory[15] == 'SocialCloak15',
+  'social: combat exit RunAllEvents must restore the OutOfCombatOnly biome set')
 
 print(string.format('[BIOME & DUAL-STATE LUA] %d Forever biome, C_Biome, DualState (Desert Rose) and Social checks passed.', checks))
 `, 'biome-and-dual-state');

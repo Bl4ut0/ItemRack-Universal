@@ -1360,6 +1360,8 @@ function ItemRack.RunAllEvents(reason, forceSpecialization)
 		ItemRack.ProcessSpecializationEvent(forceSpec)
 	end
 	if ItemRack.ProcessSwimmingEvent then ItemRack.ProcessSwimmingEvent() end
+	if ItemRack.ProcessBiomeEvent then ItemRack.ProcessBiomeEvent(reason) end
+	if ItemRack.EvaluateDualStateEvents then ItemRack.EvaluateDualStateEvents() end
 end
 
 function ItemRack.ScheduleEventRecheck(reason, delay)
@@ -2250,7 +2252,16 @@ function ItemRack.DelayedCombatQueue()
 	if ItemRack.IsAutomaticSwapBlocked and ItemRack.IsAutomaticSwapBlocked() then
 		return
 	end
+	if not InCombatLockdown() then
+		ItemRack.inCombat = nil
+	end
 	ItemRack.ProcessCombatQueue()
+	if ItemRack.ProcessBiomeEvent then
+		ItemRack.ProcessBiomeEvent("DelayedCombatQueue")
+	end
+	if ItemRack.EvaluateDualStateEvents then
+		ItemRack.EvaluateDualStateEvents()
+	end
 	if ItemRack.ProcessPendingSetBinding then
 		ItemRack.ProcessPendingSetBinding("delayed combat queue")
 	end
@@ -2495,6 +2506,14 @@ function ItemRack.OnEnteringCombat()
 	end
 	ItemRack.inCombat = 1
 	ItemRack.Debug("Combat", "OnEnteringCombat: InCombatLockdown="..tostring(InCombatLockdown()))
+	-- Forever can raise PLAYER_REGEN_DISABLED before InCombatLockdown() is true.
+	-- OutOfCombatOnly biome/dual-state sets must still drop on combat entry.
+	if ItemRack.ProcessBiomeEvent then
+		ItemRack.ProcessBiomeEvent("PLAYER_REGEN_DISABLED")
+	end
+	if ItemRack.EvaluateDualStateEvents then
+		ItemRack.EvaluateDualStateEvents()
+	end
 	if ItemRackOptFrame and ItemRackOptFrame:IsVisible() then
 		ItemRackOpt.ListScrollFrameUpdate()
 		ItemRackOptSetsBindButton:Disable()

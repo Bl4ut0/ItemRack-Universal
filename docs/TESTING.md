@@ -63,6 +63,8 @@ hard to reproduce manually on a character with only a few saved sets.
 
 ## User-report regression workflow
 
+December 30, 2026 Forever Biome `OutOfCombatOnly` combat refresh: `ProcessBiomeEvent` already treated combat as an exclusion, but production never called it on `PLAYER_REGEN_DISABLED` / `PLAYER_REGEN_ENABLED`. `.tools/test_biome_events_lua.js` now drives `OnEnteringCombat` and `RunAllEvents("OnLeavingCombatOrDeath")` and failed before those hooks existed. Live Forever acceptance: stand in a city with an Out of Combat Only social biome set, enter combat, leave combat, and confirm the social set drops and returns without zoning.
+
 December 29, 2026 Quest 3321 (`"Did you lose this?"` / Glimmering Mithril
 Insignia) `invalid capture index` report: the user reported
 `ItemRack.lua:4325: invalid capture index` from `RefreshQuickAccessMenuSnapshots`
