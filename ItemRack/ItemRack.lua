@@ -2912,6 +2912,82 @@ do
 	end
 end
 
+function ItemRack.FormatStringToPattern(template, fallback, anchored)
+	if type(template) ~= "string" or template == "" then
+		return fallback
+	end
+	local out = {}
+	local idx, len = 1, #template
+	while idx <= len do
+		local pct = string.find(template, "%", idx, true)
+		local literalEnd = pct and (pct - 1) or len
+		if literalEnd >= idx then
+			local lit = string.sub(template, idx, literalEnd)
+			out[#out + 1] = (string.gsub(lit, "([%^%$%(%)%%%.%[%]%*%+%-%?])", "%%%1"))
+		end
+		if not pct then
+			break
+		end
+		if string.sub(template, pct + 1, pct + 1) == "%" then
+			out[#out + 1] = "%%"
+			idx = pct + 2
+		else
+			local _, matchEnd, conv = string.find(template, "^%%%d*%$?[%-%+#0 ]*%d*%.?%d*[lh]*([a-zA-Z])", pct)
+			if matchEnd and conv then
+				local lower = string.lower(conv)
+				if lower == "d" or lower == "i" or lower == "u" then
+					out[#out + 1] = "%d+"
+				elseif lower == "f" or lower == "e" or lower == "g" then
+					out[#out + 1] = "[%d.,]+"
+				else
+					out[#out + 1] = ".+"
+				end
+				idx = matchEnd + 1
+			else
+				out[#out + 1] = "%%"
+				idx = pct + 1
+			end
+		end
+	end
+	local pattern = table.concat(out)
+	if pattern == "" then
+		return fallback
+	end
+	if anchored then
+		return "^" .. pattern
+	end
+	return pattern
+end
+
+function ItemRack.InitTooltipPatterns()
+	ItemRack.DURABILITY_PATTERN = ItemRack.FormatStringToPattern(DURABILITY_TEMPLATE, "^Durability %d+", false)
+	ItemRack.MIN_LEVEL_PATTERN = ItemRack.FormatStringToPattern(ITEM_MIN_LEVEL, "^Requires Level %d+", true)
+	ItemRack.CLASSES_PATTERN = ItemRack.FormatStringToPattern(ITEM_CLASSES_ALLOWED, "^Classes: .+", true)
+	ItemRack.RACES_PATTERN = ItemRack.FormatStringToPattern(ITEM_RACES_ALLOWED, "^Races: .+", true)
+	ItemRack.MIN_SKILL_PATTERN = ItemRack.FormatStringToPattern(ITEM_MIN_SKILL, "^Requires .+ %(%d+%)", true)
+	ItemRack.REQUIRES_PATTERN = ItemRack.FormatStringToPattern(ITEM_REQ_SKILL, nil, true) or ItemRack.MIN_SKILL_PATTERN
+	ItemRack.REQ_REP_PATTERN = ItemRack.FormatStringToPattern(ITEM_REQ_REPUTATION, "^Requires .+ %- .+", true)
+	ItemRack.COOLDOWN_PATTERN = ItemRack.FormatStringToPattern(COOLDOWN_REMAINING, nil, false)
+
+	-- pattern splitter by Maldivia http://forums.worldofwarcraft.com/thread.html?topicId=6441208576
+	local function split(str, t)
+		if type(str) ~= "string" or str == "" then return t end
+		local start, stop, single, plural = str:find("\1244(.-):(.-);")
+		if start then
+			split(str:sub(1, start - 1) .. single .. str:sub(stop + 1), t)
+			split(str:sub(1, start - 1) .. plural .. str:sub(stop + 1), t)
+		else
+			local pat = ItemRack.FormatStringToPattern(str, nil, false)
+			if pat then tinsert(t, pat) end
+		end
+		return t
+	end
+	ItemRack.CHARGES_PATTERNS = {}
+	split(ITEM_SPELL_CHARGES, ItemRack.CHARGES_PATTERNS)
+	local nonePat = ItemRack.FormatStringToPattern(ITEM_SPELL_CHARGES_NONE, nil, false)
+	if nonePat then tinsert(ItemRack.CHARGES_PATTERNS, nonePat) end
+end
+
 function ItemRack.InitCore()
 	ItemRackUser = ItemRackUser or {}
 	ItemRackUser.Sets = ItemRackUser.Sets or {}
@@ -2938,30 +3014,7 @@ function ItemRack.InitCore()
 	end
 
 	ItemRack.UpdateClassSpecificStuff()
-
-	ItemRack.DURABILITY_PATTERN = string.match(DURABILITY_TEMPLATE,"(.+) .+/.+") or ""
-	ItemRack.REQUIRES_PATTERN = string.gsub(ITEM_MIN_SKILL,"%%.",".+")
-	ItemRack.MIN_LEVEL_PATTERN = ITEM_MIN_LEVEL and string.gsub(string.gsub(ITEM_MIN_LEVEL, "%%d", "%%d+"), "%%s", ".+") or "^Requires Level"
-	ItemRack.CLASSES_PATTERN = ITEM_CLASSES_ALLOWED and string.gsub(ITEM_CLASSES_ALLOWED, "%%s", ".+") or "^Classes:"
-	ItemRack.RACES_PATTERN = ITEM_RACES_ALLOWED and string.gsub(ITEM_RACES_ALLOWED, "%%s", ".+") or "^Races:"
-	ItemRack.MIN_SKILL_PATTERN = ITEM_MIN_SKILL and string.gsub(string.gsub(ITEM_MIN_SKILL, "%%d", "%%d+"), "%%s", ".+") or "^Requires "
-	ItemRack.REQ_REP_PATTERN = ITEM_REQ_REPUTATION and string.gsub(ITEM_REQ_REPUTATION, "%%s", ".+") or "^Requires "
-
-	-- pattern splitter by Maldivia http://forums.worldofwarcraft.com/thread.html?topicId=6441208576
-	local function split(str, t)
-		local start, stop, single, plural = str:find("\1244(.-):(.-);")
-		if start then
-			split(str:sub(1, start - 1) .. single .. str:sub(stop + 1), t)
-			split(str:sub(1, start - 1) .. plural .. str:sub(stop + 1), t)
-		else
-			tinsert(t, (str:gsub("%%d","%%d+")))
-		end
-		return t
-	end
-	ItemRack.CHARGES_PATTERNS = {}
-	split(ITEM_SPELL_CHARGES,ItemRack.CHARGES_PATTERNS)
-	tinsert(ItemRack.CHARGES_PATTERNS,ITEM_SPELL_CHARGES_NONE)
-	-- for enUS, ItemRack.CHARGES_PATTERNS now {"%d+ Charge","%d+ Charges","No Charges"}
+	ItemRack.InitTooltipPatterns()
 
 	ItemRack.CreateTimer("MenuMouseover",ItemRack.MenuMouseover,.25,1)
 	ItemRack.CreateTimer("TooltipUpdate",ItemRack.TooltipUpdate,1,1)
@@ -3463,8 +3516,6 @@ function ItemRack.UpdateCurrentSet()
 		else
 			ItemRack.Broker.text = setname
 		end
-		-- Label-driven LDB launchers (such as Titan Panel) also need the current display name.
-		ItemRack.Broker.label = ItemRack.Broker.text
 	end
 
 	if ItemRack.RefreshCustomItemIcons then ItemRack.RefreshCustomItemIcons() end
@@ -8053,7 +8104,8 @@ function ItemRack.ShrinkTooltip(owner)
 				if string.match(line,ItemRack.DURABILITY_PATTERN) then
 					durability = line
 				end
-				if string.match(line,COOLDOWN_REMAINING) then
+				local cdPattern = ItemRack.COOLDOWN_PATTERN or (COOLDOWN_REMAINING and ItemRack.FormatStringToPattern and ItemRack.FormatStringToPattern(COOLDOWN_REMAINING, nil, false))
+				if cdPattern and string.match(line,cdPattern) then
 					cooldown = line
 				end
 				for j in pairs(ItemRack.CHARGES_PATTERNS) do
@@ -8499,11 +8551,10 @@ end
 function ItemRack.InitBroker()
 	local name = ItemRackUser.CurrentSet
 	local active = name and ItemRackUser.Sets[name]
-	local displayName = active and name or "ItemRack"
 	ItemRack.Broker = LDB:NewDataObject("ItemRack", {
-		type = "launcher",
-		text = displayName,
-		label = displayName,
+		type = "data source",
+		label = "ItemRack",
+		text = active and name or (_G.CUSTOM or "Custom"),
 		icon = active and active.icon or [[Interface\AddOns\ItemRack\ItemRackIcon]],
 		OnClick = ItemRack.MinimapOnClick,
 		OnTooltipShow = ItemRack.MinimapOnEnter,

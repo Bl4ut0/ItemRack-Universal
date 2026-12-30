@@ -664,8 +664,16 @@ Set editor:
   enable the global event system.
 * Hide Set [Character-specific set property; Fresh-profile default: OFF] Omits
   the set from normal flyouts; hold Alt to include hidden sets.
-* Sync [Forever; selected set] Links, unlinks, or reviews Equipment Manager
-  changes. Unlinking keeps both copies and excludes the set from automatic linking.
+* Sync [Forever] Opens the docked Equipment Manager Sync side breakout beside
+  the Sets tab with auto-updating, mouse-wheel scrollable ItemRack and Blizzard
+  set lists. Use Link/Unlink to connect or disconnect sets (unlinking keeps both
+  copies and opts out of automatic linking), Sync to push/reconcile changes,
+  Add (> / <) to copy without linking, and Remove to delete a set. Double-click
+  an ItemRack row to load it into the Sets editor; right-click to clear selection.
+* Icon search [Set editor icon grid] Click the magnifying-glass button in the
+  first cell of the set icon grid to search icons by name or texture FileDataID.
+  Custom scripts can also update a saved set's icon directly with
+  ItemRack.SetIcon(setName, fileDataID).
 * Bind Key [Character-specific binding] Assigns the secure saved-set action used
   by combat-capable weapon hotkeys. A chat macro containing /itemrack equip is not the same action
   and cannot perform protected equipment changes in combat.

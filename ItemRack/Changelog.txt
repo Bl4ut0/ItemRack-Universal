@@ -1,6 +1,8 @@
 __ Development __
+- Fixed an "invalid capture index" Lua error on login/reload and bag or bank changes (such as with Glimmering Mithril Insignia from Quest 3321) on non-English clients using positional tooltip format strings (%1$s, %2$d).
+- Equipment Manager Sync: redesigned as a compact grey side breakout beside the ItemRack Options window with mouse-wheel scrollable self-updating lists, four grey buttons (Link/Unlink, Sync, Add, Remove), double-click to edit in Sets, slot-named warnings, and automatic UI refresh after confirming Equipment Manager changes.
 - Hide equipped items in breakouts: added an optional Config setting (off by default) to hide bag/bank items from a slot's breakout menu when an identical copy is already equipped in that slot.
-- Titan Panel: keep the displayed set name current when gear changes (#57, follow-up).
+- Titan Panel: register as an LDB data source with fixed "ItemRack" label and live active set text (#57, follow-up).
 
 __ New in 4.61-beta1 - By Bl4ut0 __
 - Fixed event refreshes replacing the active Titan Panel set with "..." (#57).

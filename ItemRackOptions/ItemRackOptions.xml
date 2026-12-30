@@ -1604,7 +1604,7 @@
 			<Frame name="ItemRackOptSubFrame2" inherits="ItemRackOptSubFrameTemplate">
 				<Layers>
 					<Layer level="ARTWORK">
-						<FontString name="ItemRackOptSetsChooseLabel" inherits="GameFontHighlightSmall" text="Choose a name and icon:">
+						<FontString name="ItemRackOptSetsChooseLabel" inherits="GameFontHighlightSmall" text="Set name &amp; icon:">
 							<Anchors>
 								<Anchor point="TOPLEFT">
 									<Offset>

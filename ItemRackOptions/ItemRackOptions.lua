@@ -1010,109 +1010,283 @@ end
 function ItemRackOpt.OpenEquipmentManagerSync()
 	if not ItemRack.CanLinkEquipmentManager or not ItemRack.CanLinkEquipmentManager() then return end
 	local frame = ItemRackOpt.EquipmentManagerWindow
-	if frame then frame:Show(); frame:Refresh(); return end
-	frame = CreateFrame("Frame", "ItemRackEquipmentManagerWindow", UIParent, "BackdropTemplate")
+	if frame then
+		if frame.IsShown and frame:IsShown() then
+			frame:Hide()
+		else
+			if ItemRackOptFrame then
+				frame:ClearAllPoints()
+				frame:SetPoint("TOPLEFT", ItemRackOptFrame, "TOPRIGHT", -2, 0)
+			end
+			frame:Show()
+			frame:Refresh()
+		end
+		return
+	end
+	local parent = ItemRackOptFrame or UIParent
+	frame = CreateFrame("Frame", "ItemRackEquipmentManagerWindow", parent, "BackdropTemplate")
 	ItemRackOpt.EquipmentManagerWindow = frame
-	frame:SetSize(660, 449)
-	frame:SetPoint("CENTER")
-	frame:SetFrameStrata("DIALOG")
+	frame:SetSize(268, 348)
+	if ItemRackOptFrame then
+		frame:SetPoint("TOPLEFT", ItemRackOptFrame, "TOPRIGHT", -2, 0)
+	else
+		frame:SetPoint("CENTER")
+	end
+	frame:SetFrameStrata(parent and parent.GetFrameStrata and parent:GetFrameStrata() or "DIALOG")
 	frame:EnableMouse(true)
-	frame:SetMovable(true)
-	frame:RegisterForDrag("LeftButton")
-	frame:SetScript("OnDragStart", frame.StartMoving)
-	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
-	frame:SetBackdrop({ bgFile="Interface\\DialogFrame\\UI-DialogBox-Background",
-		edgeFile="Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize=24,
-		insets={ left=6, right=6, top=6, bottom=6 } })
+	frame:SetBackdrop({
+		bgFile="Interface\\DialogFrame\\UI-DialogBox-Background",
+		edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",
+		tile=true, tileEdge=true, tileSize=16, edgeSize=16,
+		insets={ left=4, right=4, top=4, bottom=4 },
+	})
+	if frame.SetBackdropBorderColor then frame:SetBackdropBorderColor(0.3, 0.3, 0.3, 1) end
 	table.insert(UISpecialFrames, frame:GetName())
-	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-	close:SetPoint("TOPRIGHT", -5, -5)
 
-	local function label(value, x, y, font)
-		local text = frame:CreateFontString(nil, "OVERLAY", font or "GameFontNormal")
+	local close = CreateFrame("Button", nil, frame)
+	close:SetSize(16, 16)
+	close:SetPoint("TOPRIGHT", -6, -6)
+	if close.SetNormalTexture then
+		close:SetNormalTexture("Interface\\AddOns\\ItemRack\\ItemRackButtons")
+		local nt = close.GetNormalTexture and close:GetNormalTexture()
+		if type(nt) == "table" and nt.SetTexCoord then nt:SetTexCoord(0.375, 0.5, 0.25, 0.375) end
+	end
+	if close.SetPushedTexture then
+		close:SetPushedTexture("Interface\\AddOns\\ItemRack\\ItemRackButtons")
+		local pt = close.GetPushedTexture and close:GetPushedTexture()
+		if type(pt) == "table" and pt.SetTexCoord then pt:SetTexCoord(0.5, 0.625, 0.25, 0.375) end
+	end
+	if close.SetHighlightTexture then
+		close:SetHighlightTexture("Interface\\AddOns\\ItemRack\\ItemRackButtons", "ADD")
+		local ht = close.GetHighlightTexture and close:GetHighlightTexture()
+		if type(ht) == "table" and ht.SetTexCoord then ht:SetTexCoord(0.25, 0.375, 0, 0.125) end
+	end
+	close:SetScript("OnClick", function() frame:Hide() end)
+
+	local function label(value, x, y, font, container)
+		local host = container or frame
+		local text = host:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
 		text:SetPoint("TOPLEFT", x, y)
 		text:SetText(value)
 		return text
 	end
-	local function button(value, x, y, width, callback)
-		local control = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-		control:SetSize(width, 24)
+	local function greyButton(value, x, y, width, callback)
+		local control = CreateFrame("Button", nil, frame, "UIPanelButtonGrayTemplate")
+		control:SetSize(width, 20)
 		control:SetPoint("TOPLEFT", x, y)
+		if control.SetNormalFontObject then control:SetNormalFontObject("GameFontHighlightSmall") end
+		if control.SetDisabledFontObject then control:SetDisabledFontObject("GameFontDisableSmall") end
+		if control.SetHighlightFontObject then control:SetHighlightFontObject("GameFontHighlightSmall") end
 		control:SetText(value)
 		control:SetScript("OnClick", callback)
 		return control
 	end
-	label("Equipment Manager Sync", 22, -18, "GameFontHighlightLarge")
-	label("ItemRack sets", 22, -55)
-	label("Blizzard sets", 342, -55)
-	local status = label("Select one side or matching names on both sides. Transfers to Blizzard may equip gear.", 22, -402, "GameFontHighlightSmall")
-	status:SetWidth(615)
+
+	local title = label("Equipment Manager Sync", 10, -8, "GameFontHighlightSmall")
+	if title.SetTextColor then title:SetTextColor(0.85, 0.85, 0.87, 1) end
+	local autoTag = label("Auto", 224, -8, "GameFontDisableSmall")
+	if autoTag.SetTextColor then autoTag:SetTextColor(0.55, 0.55, 0.58, 1) end
+
+	local irHeader = label("ItemRack", 10, -25, "GameFontHighlightSmall")
+	if irHeader.SetTextColor then irHeader:SetTextColor(0.8, 0.8, 0.82, 1) end
+	local blzHeader = label("Blizzard", 138, -25, "GameFontHighlightSmall")
+	if blzHeader.SetTextColor then blzHeader:SetTextColor(0.8, 0.8, 0.82, 1) end
+
+	local statusBox = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+	statusBox:SetSize(248, 52)
+	statusBox:SetPoint("TOPLEFT", 10, -286)
+	statusBox:SetBackdrop({
+		bgFile="Interface\\ChatFrame\\ChatFrameBackground",
+		edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",
+		tile=true, tileEdge=true, tileSize=16, edgeSize=14,
+		insets={ left=3, right=3, top=3, bottom=3 },
+	})
+	if statusBox.SetBackdropColor then statusBox:SetBackdropColor(0.06, 0.06, 0.07, 0.9) end
+	if statusBox.SetBackdropBorderColor then statusBox:SetBackdropBorderColor(0.3, 0.3, 0.3, 1) end
+	local status = label("Select a set on either side. Lists update automatically.", 7, -6, "GameFontHighlightSmall", statusBox)
+	status:SetWidth(234)
 	status:SetJustifyH("LEFT")
-	local left = { selected={}, offset=0, rows={} }
-	local right = { selected={}, offset=0, rows={} }
-	local actions, running, cancelled = {}, false, false
-	frame:SetScript("OnHide", function() cancelled = true end)
-	local function openEditor(key)
-		if ItemRackOpt.SpecDirty or ItemRackOpt.SetModified or ItemRackOpt.HasUnsavedSetChanges() then
-			status:SetText("Save your ItemRack changes before continuing.")
-			return
-		end
-		if key then
-			ItemRackOpt.ChangeEditingSet(key)
-		else
-			ItemRackOpt.SelectedSet, ItemRackOpt.QueueEditingSet = nil, nil
-			ItemRackOpt.selectedIcon, ItemRackOpt.selectedIconIndex = 134400, nil
-			ItemRackOptSetsName:SetText("")
-			for slot=0,19 do
-				ItemRackOpt.Inv[slot].id = ItemRack.GetID(slot)
-				ItemRackOpt.Inv[slot].selected = nil
-				if ItemRackOpt.HoldInv and ItemRackOpt.HoldInv[slot] then
-					ItemRackOpt.HoldInv[slot].id = ItemRackOpt.Inv[slot].id
-					ItemRackOpt.HoldInv[slot].selected = nil
-				end
-			end
-			ItemRackOpt.UpdateInv()
-			ItemRackOptSetsName:SetFocus()
-		end
-		frame:Hide()
+	local customStatus = nil
+	function frame:SetStatus(msg)
+		customStatus = msg
+		status:SetText(msg or "")
 	end
-	local newSet = button("New Set", 490, -16, 110, function()
-		if not running then openEditor() end
-	end)
-	local function action(command, side)
-		if running then return end
+
+	local left = { isNative=false, selected={}, offset=0, rows={}, entries={}, chosen={} }
+	local right = { isNative=true, selected={}, offset=0, rows={}, entries={}, chosen={} }
+	left.other, right.other = right, left
+	local running, cancelled = false, false
+	frame:SetScript("OnHide", function() cancelled = true end)
+
+	local function openEditor(key)
+		if not key then return end
+		if ItemRackOpt.SpecDirty or ItemRackOpt.SetModified or (ItemRackOpt.HasUnsavedSetChanges and ItemRackOpt.HasUnsavedSetChanges()) then
+			frame:SetStatus("Save your ItemRack changes in Sets before switching sets.")
+			return
+		end
+		if ItemRackOpt.ChangeEditingSet then
+			ItemRackOpt.ChangeEditingSet(key)
+			frame:SetStatus("Loaded " .. tostring(key) .. " in Sets editor.")
+		end
+	end
+
+	local PAGE_SIZE = 10
+	local rowWidgets = {}
+	local function scrollSide(side, delta)
+		local maxOffset = math.max(0, #(side.entries or {}) - PAGE_SIZE)
+		side.offset = math.max(0, math.min(maxOffset, side.offset - (delta > 0 and 1 or -1)))
 		frame:Refresh()
-		local linking = command == "link" or command == "unlink"
-		if linking and not frame.selectionMatches then return end
-		if linking and #left.chosen == 0 then side = right end
-		local entries = side.chosen
-		if linking then
-			entries = {}
-			for _,entry in ipairs(side.chosen) do
-				if command == "link" and not entry.linked then
-					table.insert(entries, entry)
-				elseif command == "unlink" and entry.linked then
-					table.insert(entries, entry.owner or entry)
+	end
+	function frame:ScrollColumn(which, delta)
+		scrollSide(which == "right" and right or left, delta)
+	end
+
+	local function applyRowGradient(tex, alphaScale)
+		if type(tex) ~= "table" then return end
+		if tex.SetGradient and CreateColor then
+			pcall(tex.SetGradient, tex, "HORIZONTAL",
+				CreateColor(0.75, 0.63, 0.10, 0.48 * alphaScale),
+				CreateColor(0.75, 0.75, 0.75, 0.72 * alphaScale))
+		elseif tex.SetGradientAlpha then
+			pcall(tex.SetGradientAlpha, tex, "HORIZONTAL",
+				0.75, 0.63, 0.10, 0.48 * alphaScale,
+				0.75, 0.75, 0.75, 0.72 * alphaScale)
+		elseif tex.SetColorTexture then
+			tex:SetColorTexture(0.55, 0.48, 0.18, 0.42 * alphaScale)
+		end
+	end
+
+	local function buildColumn(side, x)
+		side.count = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+		side.count:SetPoint("TOPRIGHT", frame, "TOPLEFT", x + 118, -25)
+		side.count:SetJustifyH("RIGHT")
+
+		local box = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+		box:SetSize(120, 210)
+		box:SetPoint("TOPLEFT", x, -40)
+		box:SetBackdrop({
+			edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",
+			edgeSize=14,
+			insets={ left=3, right=3, top=3, bottom=3 },
+		})
+		if box.SetBackdropBorderColor then box:SetBackdropBorderColor(0.3, 0.3, 0.3, 1) end
+		local bgFill = box.CreateTexture and box:CreateTexture(nil, "BACKGROUND")
+		if type(bgFill) == "table" then
+			if bgFill.SetPoint then
+				bgFill:SetPoint("TOPLEFT", 3, -3)
+				bgFill:SetPoint("BOTTOMRIGHT", -3, 3)
+			end
+			if bgFill.SetTexture then bgFill:SetTexture("Interface\\ChatFrame\\ChatFrameBackground") end
+			if bgFill.SetGradient and CreateColor then
+				pcall(bgFill.SetGradient, bgFill, "VERTICAL", CreateColor(0.02, 0.02, 0.03, 0.95), CreateColor(0.24, 0.24, 0.25, 0.92))
+			elseif bgFill.SetColorTexture then
+				bgFill:SetColorTexture(0.09, 0.09, 0.10, 0.94)
+			end
+		end
+		if box.EnableMouseWheel then box:EnableMouseWheel(true) end
+		box:SetScript("OnMouseWheel", function(_, delta) scrollSide(side, delta) end)
+
+		local thumb = box.CreateTexture and box:CreateTexture(nil, "OVERLAY")
+		if type(thumb) == "table" then
+			if thumb.SetSize then thumb:SetSize(3, 24) end
+			if thumb.SetColorTexture then thumb:SetColorTexture(0.48, 0.48, 0.52, 0.85) end
+			if thumb.Hide then thumb:Hide() end
+			side.thumb = thumb
+		end
+		side.box = box
+
+		for index = 1, PAGE_SIZE do
+			local row = CreateFrame("Button", nil, box)
+			row:SetSize(110, 20)
+			row:SetPoint("TOPLEFT", 4, -5 - (index - 1) * 20)
+			if row.RegisterForClicks then row:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+			if row.EnableMouseWheel then row:EnableMouseWheel(true) end
+			row:SetScript("OnMouseWheel", function(_, delta) scrollSide(side, delta) end)
+
+			local selTex = row.CreateTexture and row:CreateTexture(nil, "BACKGROUND")
+			if type(selTex) == "table" then
+				if selTex.SetAllPoints then selTex:SetAllPoints(row) end
+				if selTex.SetTexture then selTex:SetTexture("Interface\\ChatFrame\\ChatFrameBackground") end
+				applyRowGradient(selTex, 1)
+				if selTex.Hide then selTex:Hide() end
+			end
+			local hlTex = row.CreateTexture and row:CreateTexture(nil, "HIGHLIGHT")
+			if type(hlTex) == "table" then
+				if hlTex.SetAllPoints then hlTex:SetAllPoints(row) end
+				if hlTex.SetTexture then hlTex:SetTexture("Interface\\ChatFrame\\ChatFrameBackground") end
+				applyRowGradient(hlTex, 0.55)
+			end
+			local iconTex = row.CreateTexture and row:CreateTexture(nil, "ARTWORK")
+			if type(iconTex) == "table" then
+				if iconTex.SetSize then iconTex:SetSize(15, 15) end
+				if iconTex.SetPoint then iconTex:SetPoint("LEFT", 2, 0) end
+			end
+			local badgeTex = row.CreateTexture and row:CreateTexture(nil, "ARTWORK")
+			if type(badgeTex) == "table" then
+				if badgeTex.SetSize then badgeTex:SetSize(11, 11) end
+				if badgeTex.SetPoint then badgeTex:SetPoint("RIGHT", -2, 0) end
+				if badgeTex.SetTexture then badgeTex:SetTexture("Interface\\Buttons\\UI-CheckBox-Check") end
+				if badgeTex.SetVertexColor then badgeTex:SetVertexColor(0.62, 0.88, 0.68, 0.95) end
+				if badgeTex.Hide then badgeTex:Hide() end
+			end
+			local nameFs = row.CreateFontString and row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+			if type(nameFs) == "table" then
+				if nameFs.SetPoint then
+					nameFs:SetPoint("LEFT", 20, 0)
+					nameFs:SetPoint("RIGHT", -14, 0)
+				end
+				if nameFs.SetJustifyH then nameFs:SetJustifyH("LEFT") end
+				if nameFs.SetWordWrap then nameFs:SetWordWrap(false) end
+				if row.SetFontString then row:SetFontString(nameFs) end
+			end
+			rowWidgets[row] = { sel=selTex, icon=iconTex, badge=badgeTex, name=nameFs }
+
+			row:SetScript("OnClick", function(self, mouseButton)
+				if running or not self.setKey then return end
+				customStatus = nil
+				if mouseButton == "RightButton" then
+					left.selected, right.selected = {}, {}
+					frame:Refresh()
+					return
+				end
+				if side.selected[self.setKey] then
+					side.selected[self.setKey] = nil
+				else
+					local otherChosen = side.other.chosen or {}
+					if #otherChosen > 0 then
+						local keepPair = #otherChosen == 1 and next(side.selected) == nil and otherChosen[1].name == self.setName
+						if not keepPair then
+							side.other.selected = {}
+						end
+					end
+					side.selected[self.setKey] = self.setName
+				end
+				frame:Refresh()
+			end)
+			if not side.isNative then
+				row:SetScript("OnDoubleClick", function(self)
+					if not running and self.setKey then openEditor(self.setKey) end
+				end)
+			end
+			side.rows[index] = row
+		end
+	end
+	buildColumn(left, 10)
+	buildColumn(right, 138)
+
+	local linkBtn, syncBtn, addBtn, removeBtn
+
+	local function runBatch(command, entries, side, clearBoth)
+		if running then return end
+		if #entries == 0 then frame:SetStatus("Select a set first."); return end
+		local editing = ItemRackOptSetsName and ItemRackOptSetsName:GetText()
+		if command ~= "remove_native" then
+			for _, entry in ipairs(entries) do
+				if editing == entry.name and ItemRackOpt.HasUnsavedSetChanges and ItemRackOpt.HasUnsavedSetChanges() then
+					frame:SetStatus("Save " .. editing .. " in Sets first, then retry.")
+					return
 				end
 			end
-			if command == "link" then command = side == right and "importsync" or "mirror" end
-		end
-		if #entries == 0 then status:SetText("Select at least one set first."); return end
-		local editing = ItemRackOptSetsName and ItemRackOptSetsName:GetText()
-		for _, entry in ipairs(entries) do
-			if editing == entry.name and ItemRackOpt.HasUnsavedSetChanges() then
-				status:SetText("Close Sync, save " .. editing .. " in Sets, then reopen Sync and retry. No sets were transferred.")
-				return
-			end
-		end
-		if command == "edit" or command == "review" then
-			if #entries ~= 1 then status:SetText("Select exactly one ItemRack set."); return end
-			if command == "edit" then
-				openEditor(entries[1].key)
-			else
-				status:SetText(ItemRack.ManageEquipmentManagerLink("review", entries[1].key) or "Review the confirmation prompt.")
-			end
-			return
 		end
 		running, cancelled = true, false
 		frame:Refresh()
@@ -1120,11 +1294,8 @@ function ItemRackOpt.OpenEquipmentManagerSync()
 		local function progress(entry, message, success, index, waiting)
 			last = message
 			if success then
-				if command == "export" or command == "import" then
-					last = message .. " Select either copy and click Link to sync."
-				end
 				side.selected[entry.key] = nil
-				if linking then
+				if clearBoth then
 					left.selected[entry.name] = nil
 					for id, name in pairs(right.selected) do
 						if name == entry.name or (entry.link and entry.link.id == id) then right.selected[id] = nil end
@@ -1134,65 +1305,81 @@ function ItemRackOpt.OpenEquipmentManagerSync()
 			if not waiting and #entries > 1 and not (command == "unlink" and success) then
 				ItemRack.Print(entry.name .. ": " .. message)
 			end
-			status:SetText(("%d/%d  %s"):format(index, #entries, message))
+			frame:SetStatus(("%d/%d  %s"):format(index, #entries, message or ""))
 		end
 		ItemRack.RunEquipmentManagerBatch(command, entries, progress, function(count)
 			running = false
-			status:SetText(#entries == 1 and last or
-				("%d of %d accepted. Skipped sets remain selected. See chat for details."):format(count, #entries))
+			frame:SetStatus(#entries == 1 and (last or "Done.") or
+				("%d/%d completed. Skipped sets stay selected."):format(count, #entries))
 			frame:Refresh()
 		end, function() return cancelled end)
 	end
-	local function column(side, x)
-		side.count = label("", x+200, -58, "GameFontHighlightSmall")
-		for index=1,9 do
-			local row = button("", x, -76-(index-1)*25, 295, function(self)
-				if running or not self.setKey then return end
-				if side.selected[self.setKey] then side.selected[self.setKey] = nil
-				else side.selected[self.setKey] = self.setName end
-				frame:Refresh()
-			end)
-			side.rows[index] = row
+
+	linkBtn = greyButton("Link", 10, -258, 58, function()
+		if running then return end
+		frame:Refresh()
+		if not frame.selectionMatches then return end
+		local side = #left.chosen > 0 and left or right
+		local isUnlink = frame.linkMode == "unlink"
+		local entries = {}
+		for _, entry in ipairs(side.chosen) do
+			if isUnlink and entry.linked then
+				table.insert(entries, entry.owner or entry)
+			elseif not isUnlink and not entry.linked then
+				table.insert(entries, entry)
+			end
 		end
-		side.previous = button("Prev", x, -304, 55, function()
-			side.offset = math.max(0, side.offset-9)
-			frame:Refresh()
-		end)
-		side.next = button("Next", x+58, -304, 55, function()
-			side.offset = side.offset+9
-			frame:Refresh()
-		end)
-		side.all = button("Select All", x+123, -304, 94, function()
-			if running then return end
-			for _,entry in ipairs(side.entries) do side.selected[entry.key] = entry.name end
-			frame:Refresh()
-		end)
-		side.clear = button("Clear", x+220, -304, 75, function()
-			if running then return end
-			side.selected = {}
-			frame:Refresh()
-		end)
-	end
-	column(left, 22)
-	column(right, 342)
-	local function control(title, command, side, x, y, width)
-		local btn = button(title, x, y, width, function() action(command, side) end)
-		table.insert(actions, { button=btn, side=side, command=command })
-	end
-	control("Import to Blizzard", "export", left, 22, -336, 163)
-	control("Link", "link", left, 191, -336, 135)
-	control("Unlink", "unlink", left, 332, -336, 135)
-	control("Import to ItemRack", "import", right, 473, -336, 164)
-	control("Edit Set", "edit", left, 254, -16, 95)
-	control("Review Changes", "review", left, 354, -16, 132)
-	local hint = label("", 22, -371, "GameFontHighlightSmall")
+		local cmd = isUnlink and "unlink" or (side == right and "importsync" or "mirror")
+		runBatch(cmd, entries, side, true)
+	end)
+
+	syncBtn = greyButton("Sync", 73, -258, 58, function()
+		if running then return end
+		frame:Refresh()
+		local side = #left.chosen > 0 and left or right
+		local preferNative = (#left.chosen == 0 and #right.chosen > 0)
+		local entries = {}
+		for _, entry in ipairs(side.chosen) do
+			local target = entry.linked and (entry.owner or entry)
+			if target then
+				table.insert(entries, {
+					key=target.key, name=target.name, set=target.set, link=target.link,
+					preferNative=preferNative,
+				})
+			end
+		end
+		runBatch("sync", entries, side, true)
+	end)
+
+	addBtn = greyButton("Add >", 136, -258, 58, function()
+		if running then return end
+		frame:Refresh()
+		local both = #left.chosen > 0 and #right.chosen > 0
+		if both then return end
+		local side = #left.chosen > 0 and left or right
+		local cmd = side == right and "import" or "export"
+		runBatch(cmd, side.chosen, side, false)
+	end)
+
+	removeBtn = greyButton("Remove", 199, -258, 59, function()
+		if running then return end
+		frame:Refresh()
+		local both = #left.chosen > 0 and #right.chosen > 0
+		if both then return end
+		local side = #left.chosen > 0 and left or right
+		local cmd = side == right and "remove_native" or "remove_ir"
+		runBatch(cmd, side.chosen, side, false)
+	end)
 
 	function frame:Refresh()
 		local itemRackSets, linkedIDs = {}, {}
 		for setName, set in pairs(ItemRackUser.Sets) do
 			if setName:sub(1,1) ~= "~" and set.equip then
 				local link = set.EquipmentManagerLink
-				table.insert(itemRackSets, { key=setName, name=setName, linked=link ~= nil, set=set, link=link })
+				table.insert(itemRackSets, {
+					key=setName, name=setName, linked=link ~= nil,
+					icon=set.icon or 134400, set=set, link=link,
+				})
 				if link then linkedIDs[link.id] = itemRackSets[#itemRackSets] end
 			end
 		end
@@ -1201,9 +1388,12 @@ function ItemRackOpt.OpenEquipmentManagerSync()
 		for _, entry in ipairs(nativeSets) do
 			entry.key, entry.owner = entry.id, linkedIDs[entry.id]
 			entry.linked = entry.owner ~= nil
+			entry.icon = entry.icon or (entry.owner and entry.owner.icon) or 134400
 		end
-		local function update(side, entries)
-			side.offset = math.min(side.offset, math.max(0, math.floor((#entries-1)/9)*9))
+
+		local function updateColumn(side, entries)
+			local maxOffset = math.max(0, #entries - PAGE_SIZE)
+			side.offset = math.max(0, math.min(side.offset, maxOffset))
 			local kept = {}
 			side.entries, side.chosen = entries, {}
 			for _, entry in ipairs(entries) do
@@ -1213,56 +1403,88 @@ function ItemRackOpt.OpenEquipmentManagerSync()
 				end
 			end
 			side.selected = kept
-			side.count:SetText(("%d/%d selected"):format(#side.chosen, #entries))
-			side.all:SetEnabled(not running and #side.chosen < #entries)
-			side.clear:SetEnabled(not running and #side.chosen > 0)
-			for index, row in ipairs(side.rows) do
-				local entry = entries[side.offset+index]
-				row.setKey = entry and entry.key
-				row.setName = entry and entry.name
-				row:SetEnabled(not running)
-				row:SetShown(entry ~= nil)
-				if entry then
-					row:SetText((side.selected[entry.key] and "|cff66ff66[x]|r " or "") .. entry.name .. (entry.linked and " (linked)" or ""))
+			side.count:SetText(#side.chosen > 0 and ("%d/%d"):format(#side.chosen, #entries) or tostring(#entries))
+			if side.thumb then
+				if #entries > PAGE_SIZE then
+					local track = 198
+					local thumbH = math.max(18, math.floor(track * PAGE_SIZE / #entries))
+					local travel = track - thumbH
+					local yOff = -6 - (maxOffset > 0 and math.floor(travel * (side.offset / maxOffset)) or 0)
+					if side.thumb.SetHeight then side.thumb:SetHeight(thumbH) end
+					if side.thumb.ClearAllPoints then side.thumb:ClearAllPoints() end
+					if side.thumb.SetPoint then side.thumb:SetPoint("TOPRIGHT", side.box, "TOPRIGHT", -4, yOff) end
+					if side.thumb.Show then side.thumb:Show() end
+				elseif side.thumb.Hide then
+					side.thumb:Hide()
 				end
 			end
-			side.previous:SetShown(#entries > 9)
-			side.next:SetShown(#entries > 9)
-			side.previous:SetEnabled(side.offset > 0)
-			side.next:SetEnabled(side.offset+9 < #entries)
+			for index, row in ipairs(side.rows) do
+				local entry = entries[side.offset + index]
+				row.setKey = entry and entry.key
+				row.setName = entry and entry.name
+				row.isLinked = entry and entry.linked or false
+				row:SetEnabled(not running)
+				row:SetShown(entry ~= nil)
+				local rw = rowWidgets[row]
+				if entry then
+					local isSelected = side.selected[entry.key] ~= nil
+					if rw then
+						if rw.sel then rw.sel:SetShown(isSelected) end
+						if rw.icon and rw.icon.SetTexture then rw.icon:SetTexture(entry.icon or 134400) end
+						if rw.badge then rw.badge:SetShown(entry.linked) end
+						if rw.name then rw.name:SetText(entry.name) end
+					end
+					row:SetText(entry.name)
+				else
+					if rw and rw.sel then rw.sel:Hide() end
+					if rw and rw.badge then rw.badge:Hide() end
+					if rw and rw.name then rw.name:SetText("") end
+					row:SetText("")
+				end
+			end
 		end
-		update(left, itemRackSets)
-		update(right, nativeSets)
-		newSet:SetEnabled(not running)
+		updateColumn(left, itemRackSets)
+		updateColumn(right, nativeSets)
+
 		local both = #left.chosen > 0 and #right.chosen > 0
+		local any = #left.chosen > 0 or #right.chosen > 0
 		local matching = #left.chosen == #right.chosen
 		local names = {}
-		for _,entry in ipairs(right.chosen) do names[entry.name] = true end
-		for _,entry in ipairs(left.chosen) do
+		for _, entry in ipairs(right.chosen) do names[entry.name] = true end
+		for _, entry in ipairs(left.chosen) do
 			if not names[entry.name] then matching = false end
 		end
 		frame.selectionMatches = not both or matching
-		if both and not matching then
-			hint:SetText("Select matching names on both sides, or clear one side.")
-		elseif both then
-			hint:SetText("Link syncs matching gear without overwriting either copy. Unlink keeps both sets.")
-		else
-			hint:SetText("Import copies only. Link starts sync and creates a missing copy if needed. Unlink keeps both.")
-		end
+
 		local source = #left.chosen > 0 and left or right
-		local canLink, canUnlink = false, false
-		for _,entry in ipairs(source.chosen) do
-			if entry.linked then canUnlink = true else canLink = true end
+		local hasLinked, hasUnlinked = false, false
+		for _, entry in ipairs(source.chosen) do
+			if entry.linked then hasLinked = true else hasUnlinked = true end
 		end
-		for _, item in ipairs(actions) do
-			local chosen = item.side.chosen
-			local enabled = #chosen > 0 and not both
-			if item.command == "link" then enabled = canLink and (not both or matching)
-			elseif item.command == "unlink" then enabled = canUnlink and (not both or matching)
-			elseif item.command == "edit" then enabled = #chosen == 1
-			elseif item.command == "review" then enabled = #chosen == 1 and chosen[1].linked end
-			if item.command == "review" or item.command == "edit" then item.button:SetShown(enabled) end
-			item.button:SetEnabled(not running and enabled)
+
+		local unlinkMode = hasLinked and not hasUnlinked
+		frame.linkMode = unlinkMode and "unlink" or "link"
+		linkBtn:SetText(unlinkMode and "Unlink" or "Link")
+		linkBtn:SetEnabled(not running and any and frame.selectionMatches and (unlinkMode or hasUnlinked))
+
+		syncBtn:SetEnabled(not running and any and frame.selectionMatches and hasLinked)
+
+		local isRightOnly = (#left.chosen == 0 and #right.chosen > 0)
+		addBtn:SetText(isRightOnly and "< Add" or "Add >")
+		addBtn:SetEnabled(not running and any and not both and hasUnlinked)
+
+		removeBtn:SetEnabled(not running and any and not both)
+
+		if not customStatus and not running then
+			if both and not matching then
+				status:SetText("Select matching names on both sides, or click a single set.")
+			elseif not any then
+				status:SetText("Select a set on either side. Double-click an ItemRack row to edit in Sets.")
+			elseif unlinkMode then
+				status:SetText("Sync reconciles changes; Unlink stops syncing and keeps both copies.")
+			else
+				status:SetText("Link syncs and creates a missing copy if needed. Add copies without linking.")
+			end
 		end
 	end
 	local elapsed = 0
@@ -1424,18 +1646,18 @@ function ItemRackOpt.LoadSet()
 	end
 end
 
-function ItemRackOpt.DeleteSet()
-	local setname = ItemRackOptSetsName:GetText()
-	if ItemRackUser.Sets[setname] then
+function ItemRackOpt.DeleteSet(targetName)
+	local setname = targetName or (ItemRackOptSetsName and ItemRackOptSetsName:GetText())
+	if setname and ItemRackUser.Sets[setname] then
 		if InCombatLockdown() then
 			ItemRack.Print("Cannot delete sets while in combat.")
-			return
+			return false
 		end
 		local buttonName = ItemRack.GetSetBindingButtonName(setname)
 		local cleared = ItemRack.ClearBindingAction("CLICK "..buttonName..":LeftButton",true)
 		if not cleared then
 			ItemRack.Print("The set binding could not be removed, so the set was not deleted.")
-			return
+			return false
 		end
 		local button = _G[buttonName]
 		if button then
@@ -1466,8 +1688,10 @@ function ItemRackOpt.DeleteSet()
 	ItemRackOpt.PopulateSetList()
 	ItemRack.CleanupEvents()
 	ItemRackOpt.PopulateEventList()
+	if ItemRackOpt.ValidateSetButtons then ItemRackOpt.ValidateSetButtons() end
 	ItemRack.UpdateCurrentSet()
 	ItemRack:FireItemRackEvent("ITEMRACK_SET_DELETED", setname)
+	return true
 end
 
 function ItemRackOpt.HideSet()

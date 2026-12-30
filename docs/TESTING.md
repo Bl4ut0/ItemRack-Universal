@@ -63,6 +63,30 @@ hard to reproduce manually on a character with only a few saved sets.
 
 ## User-report regression workflow
 
+December 29, 2026 Quest 3321 (`"Did you lose this?"` / Glimmering Mithril
+Insignia) `invalid capture index` report: the user reported
+`ItemRack.lua:4325: invalid capture index` from `RefreshQuickAccessMenuSnapshots`
+(called by `InitButtons` on login/reload and on bag/bank updates) after turning
+in Quest 3321. In `v4.60`, line 4325 is
+`string.match(txt, ItemRack.MIN_SKILL_PATTERN)` inside `PlayerCanWear`. Locales
+that use positional printf tokens in Blizzard `GlobalStrings` (such as `deDE`
+`ITEM_MIN_SKILL = "Benötigt %1$s (%2$d)"` and
+`ITEM_REQ_REPUTATION = "Benötigt %1$s - %2$s"`) left `%1` / `%2` unreplaced in
+the derived Lua patterns, causing Lua's pattern matcher to fail with
+`invalid capture index` whenever a scanned trinket/equipment tooltip had a red
+line at index 5+. The named case
+`quest-3321-positional-locale-tooltip-patterns` in
+`.tools/test_forever_combat_menu_lua.js` executes production
+`FormatStringToPattern`, `InitTooltipPatterns`, `PlayerCanWear`, and
+`RefreshQuickAccessMenuSnapshots` against positional skill, reputation,
+specialty, charges, and compact non-spaced durability templates; the production
+pattern initializer reproduced `invalid capture index %1` before the fix and
+passes after. Missing evidence: the reporter's exact client locale, profession
+rank, and any third-party tooltip addon adding red lines on line 5+ were not
+attached. Client-only acceptance: verify login, `/reload`, bag/bank moves, and
+flyout wearability filtering on a non-English (`deDE`/`frFR`) Forever client
+with Glimmering Mithril Insignia (item 10418) in bags.
+
 December 26, 2026 #57 beta1 follow-up: eusi reported that Titan Panel
 retained its initial label while broker text changed. The named case
 `titan-launcher-label-57` in `.tools/test_event_processors_lua.js` models a

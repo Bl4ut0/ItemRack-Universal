@@ -952,21 +952,21 @@ check(indicator==false and ItemRack.Broker.text=="Tank" and ItemRack.Broker.icon
 print(string.format("[EVENT PROCESSORS LUA] %d deterministic processor checks passed.",checks))
 `, 'event-processors');
 
-// A label-driven launcher models the Titan follow-up in issue #57.
+// A data-source broker display models Titan Panel ("ItemRack: <Set>") in issue #57.
 runLua(String.raw`
 _G.CUSTOM = "Custom"
 local wornSet = "Heal"
-local displayedLabel
+local displayedText
 local dataFields
 local LDB = {
   NewDataObject = function(_, _, data)
     dataFields = data
-    displayedLabel = data.label or data.text
+    displayedText = data.text
     return setmetatable({}, {
       __index = data,
       __newindex = function(_, key, value)
         data[key] = value
-        if key == "label" then displayedLabel = value end
+        if key == "text" then displayedText = value end
       end,
     })
   end,
@@ -989,32 +989,34 @@ ${extractFunction('ItemRack/ItemRack.lua', 'ItemRack.InitBroker')}
 ${extractFunction('ItemRack/ItemRack.lua', 'ItemRack.GetTextureBySlot')}
 ${extractFunction('ItemRack/ItemRack.lua', 'ItemRack.UpdateCurrentSet')}
 ItemRack.InitBroker()
-assert(displayedLabel == "Heal", "titan-launcher-label-57: initial display")
+assert(dataFields.type == "data source" and dataFields.label == "ItemRack",
+  "titan-launcher-label-57: register as data source with fixed ItemRack label")
+assert(displayedText == "Heal", "titan-launcher-label-57: initial display")
 wornSet = "Tank"
 ItemRack.UpdateCurrentSet()
 assert(ItemRack.Broker.text == "Tank" and ItemRack.Broker.icon == 132341,
   "titan-launcher-label-57: recognized tank set")
-assert(displayedLabel == "Tank", "titan-launcher-label-57: label driven display must follow set changes")
-assert(dataFields.label == dataFields.text, "titan-launcher-label-57: broker fields agree")
+assert(displayedText == "Tank" and dataFields.label == "ItemRack",
+  "titan-launcher-label-57: text follows set changes while label stays fixed")
 ItemRack.UnresolvedEquippedSlots = {[10]=true}
 wornSet = "Heal"
 ItemRack.UpdateCurrentSet()
-assert(displayedLabel == "Tank", "titan-launcher-label-57: unresolved inventory preserves label")
+assert(displayedText == "Tank", "titan-launcher-label-57: unresolved inventory preserves text")
 ItemRack.UnresolvedEquippedSlots = {}
 ItemRackUser.EnablePerSetQueues = "ON"
 ItemRackUser.EnableQueues = "ON"
 ItemRack.QueueStateReady = true
 ItemRack.UpdateCurrentSet()
-assert(displayedLabel == "Tank (Heal)" and ItemRack.Broker.text == displayedLabel,
-  "titan-launcher-label-57: hybrid label follows broker text")
+assert(displayedText == "Tank (Heal)" and dataFields.label == "ItemRack",
+  "titan-launcher-label-57: hybrid text updates while label stays fixed")
 wornSet = nil
 ItemRack.UpdateCurrentSet()
-assert(displayedLabel == "Custom" and ItemRack.Broker.text == displayedLabel,
-  "titan-launcher-label-57: custom label follows broker text")
+assert(displayedText == "Custom" and dataFields.label == "ItemRack",
+  "titan-launcher-label-57: custom text updates while label stays fixed")
 ItemRackUser.CurrentSet = nil
 ItemRack.InitBroker()
-assert(displayedLabel == "ItemRack" and dataFields.label == dataFields.text,
-  "titan-launcher-label-57: initial label without a selected set")
+assert(displayedText == "Custom" and dataFields.label == "ItemRack",
+  "titan-launcher-label-57: initial text without a selected set falls back to Custom")
 print("[TITAN LAUNCHER LABEL] titan-launcher-label-57 passed.")
 `, 'titan-launcher-label-57');
 

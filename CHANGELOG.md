@@ -3,8 +3,10 @@
 All notable changes to the TBC Anniversary port of ItemRack will be documented in this file.
 
 ## [Development]
+- **Localized tooltip requirement crash (`invalid capture index`)**: Fixed a Lua error (`ItemRack.lua:4325: invalid capture index` during `InitButtons` / bag & bank updates, e.g. after receiving Quest 3321's *Glimmering Mithril Insignia*) on non-English clients whose Blizzard tooltip strings use positional format tokens like `%1$s` and `%2$d`, and fixed compact non-spaced durability templates.
+- **Equipment Manager Sync redesign & live refresh**: Redesigned Equipment Manager Sync as a compact `268×348` grey side breakout matching ItemRack's original aesthetic with mouse-wheel scrollable auto-updating lists, four grey controls (`Link`/`Unlink`, `Sync`, `Add`, `Remove`), double-click to edit in `Sets`, clearer slot-named warnings, and automatic UI refresh when confirming Equipment Manager updates.
 - **Hide equipped items in breakouts**: Added an optional **Hide equipped items** setting (off by default) under **Config** to hide bag/bank items from a slot's breakout menu when an identical copy is already equipped in that slot.
-- Titan Panel launcher labels now follow the active set, including hybrid and custom gear states (#57, follow-up).
+- Titan Panel broker display now registers as a `data source` with a fixed `ItemRack` label and live set-name text (`ItemRack: <Set>`), including hybrid and custom gear states (#57, follow-up).
 
 
 ## [4.61-beta1] - 2026-12-26

@@ -1709,3 +1709,167 @@ assert(contains(ItemRack.Menu, "22268:0:0:0:0:0:0:0"), "HideEquipped=ON must not
 
 print("[HIDE EQUIPPED MENU ITEMS LUA] Default OFF, ON filtering, variant preservation, paired slot, and snapshot fingerprint checks passed.")
 `, 'hide-equipped-menu-items');
+
+// Quest 3321 ("Did you lose this?" -> Glimmering Mithril Insignia, INVTYPE_TRINKET)
+// positional printf locale (%1$s, %2$d) regression on RefreshQuickAccessMenuSnapshots -> PlayerCanWear.
+runLua(String.raw`
+tinsert = table.insert
+DURABILITY_TEMPLATE = "Haltbarkeit %1$d / %2$d"
+ITEM_MIN_LEVEL = "Benötigt Stufe %d"
+ITEM_CLASSES_ALLOWED = "Klassen: %s"
+ITEM_RACES_ALLOWED = "Völker: %s"
+ITEM_MIN_SKILL = "Benötigt %1$s (%2$d)"
+ITEM_REQ_SKILL = "Benötigt %1$s"
+ITEM_REQ_REPUTATION = "Benötigt %1$s - %2$s"
+ITEM_SPELL_CHARGES = "%1$d \1244Aufladung:Aufladungen;"
+ITEM_SPELL_CHARGES_NONE = "Keine Aufladungen"
+COOLDOWN_REMAINING = "Verbleibende Abklingzeit:"
+
+function InCombatLockdown() return false end
+function UnitAffectingCombat() return false end
+function IsAltKeyDown() return false end
+function GetTime() return 500 end
+function UnitLevel() return 60 end
+function GetNumSkillLines() return 12 end
+
+local bagItems = { [0] = { "10418:0:0:0:0:0:0:0" }, [1]={}, [2]={}, [3]={}, [4]={} }
+local worn = {}
+function GetContainerNumSlots(b) return bagItems[b] and #bagItems[b] or 0 end
+function GetContainerItemID(b, s) return (b == 0 and s == 1) and 10418 or nil end
+function GetContainerItemLink(b, s) return bagItems[b] and bagItems[b][s] or nil end
+function GetInventoryItemLink(_, slot) return worn[slot] end
+
+local tipLines = {}
+local redLines = {}
+ItemRackTooltip = {
+  SetBagItem = function() end,
+  NumLines = function() return #tipLines end,
+}
+for i = 1, 8 do
+  _G["ItemRackTooltipTextLeft"..i] = {
+    SetTextColor = function() end,
+    GetText = function() return tipLines[i] or "" end,
+    GetTextColor = function() return redLines[i] and 1 or 1, redLines[i] and 0.1 or 1, redLines[i] and 0.1 or 1 end,
+  }
+  _G["ItemRackTooltipTextRight"..i] = {
+    SetTextColor = function() end,
+    GetText = function() return "" end,
+    GetTextColor = function() return 1, 1, 1 end,
+  }
+end
+
+ItemRackUser = { Buttons = {}, Hidden = {} }
+ItemRackSettings = { AllowEmpty = "OFF", AllowHidden = "ON", HideTradables = "OFF", HideEquipped = "OFF" }
+ItemRack = {
+  Menu = {},
+  SlotInfo = {
+    [13] = { INVTYPE_TRINKET = 1, other = 14 },
+    [14] = { INVTYPE_TRINKET = 1, other = 13 },
+    [16] = { INVTYPE_WEAPON = 1, other = 17 },
+    [17] = { INVTYPE_WEAPON = 1, other = 16 },
+    [18] = { INVTYPE_RANGED = 1 },
+  },
+  IsForever = function() return true end,
+  Debug = function() end,
+  IsHidden = function() return false end,
+  IsSoulbound = function() return 1 end,
+  GetID = function(a, b)
+    if b ~= nil then return (bagItems[a] and bagItems[a][b]) or 0 end
+    return worn[a] or 0
+  end,
+  GetInfoByID = function(id)
+    if id == "10418:0:0:0:0:0:0:0" then
+      return "Schimmerndes Mithrilinsigne", "tex", "INVTYPE_TRINKET"
+    end
+    return nil, nil, nil
+  end,
+  GetIRString = function(link) return link end,
+}
+
+${[
+  'FormatStringToPattern', 'InitTooltipPatterns',
+  'MenuDiagnosticValue', 'MenuDiagnosticCall', 'MenuDiagnosticCounts',
+  'BeginMenuDiagnostic', 'MenuDiagnosticReject', 'FinishMenuDiagnostic',
+  'AlreadyInMenu', 'AddToMenu', 'GetMenuSnapshotKey', 'StoreMenuSnapshot',
+  'IsCombatEquipRestrictionText', 'IsRed', 'PlayerCanWear',
+  'MenuSnapshotInputs', 'SameMenuSnapshotInputs',
+  'RefreshMenuSnapshotsBatch', 'RefreshQuickAccessMenuSnapshots',
+].map(n => extractFunction(coreFile, `ItemRack.${n}`)).join('\n')}
+
+ItemRack.InitTooltipPatterns()
+
+local function hasTrinketSnapshot(itemID)
+  local list = ItemRack.MenuSnapshots and ItemRack.MenuSnapshots["13:bags"] or {}
+  for _, v in ipairs(list) do
+    if v == itemID then return true end
+  end
+  return false
+end
+
+-- 1) Exact Quest 3321 failure path: red line 5 skill requirement in positional locale
+tipLines = {
+  "Schimmerndes Mithrilinsigne",
+  "Seelengebunden",
+  "Einzigartig",
+  "Schmuck",
+  "Benötigt Schmiedekunst (225)",
+}
+redLines = { [5] = true }
+ItemRack.SnapshotInputsState = nil
+assert(ItemRack.RefreshQuickAccessMenuSnapshots(nil, "init_buttons") == true,
+  "quest-3321: RefreshQuickAccessMenuSnapshots must not fail on positional ITEM_MIN_SKILL")
+assert(not hasTrinketSnapshot("10418:0:0:0:0:0:0:0"),
+  "quest-3321: unmet red Blacksmithing (225) requirement must reject trinket")
+
+-- 2) Positional reputation requirement on line 5+ (%1$s - %2$s with hyphen)
+tipLines[5] = "Benötigt Holzschlundfeste - Wohlwollend"
+ItemRack.SnapshotInputsState = nil
+assert(ItemRack.RefreshQuickAccessMenuSnapshots(nil, "inventory_refresh") == true)
+assert(not hasTrinketSnapshot("10418:0:0:0:0:0:0:0"),
+  "quest-3321: unmet red positional reputation requirement must reject item")
+
+-- 3) Positional specialty requirement without rank (%1$s via ITEM_REQ_SKILL)
+tipLines[5] = "Benötigt Rüstungsschmied"
+ItemRack.SnapshotInputsState = nil
+assert(ItemRack.RefreshQuickAccessMenuSnapshots(nil, "inventory_refresh") == true)
+assert(not hasTrinketSnapshot("10418:0:0:0:0:0:0:0"),
+  "quest-3321: unmet red positional specialty requirement must reject item")
+
+-- 4) Met skill (white line 5) + third-party red stat-loss line 6 with '%' must accept item
+tipLines = {
+  "Schimmerndes Mithrilinsigne",
+  "Seelengebunden",
+  "Einzigartig",
+  "Schmuck",
+  "Benötigt Schmiedekunst (225)",
+  "-12 Ausdauer (-1.5%)",
+}
+redLines = { [6] = true }
+ItemRack.SnapshotInputsState = nil
+assert(ItemRack.RefreshQuickAccessMenuSnapshots(nil, "inventory_refresh") == true)
+assert(hasTrinketSnapshot("10418:0:0:0:0:0:0:0"),
+  "quest-3321: non-requirement red addon comparison line with % must not reject wearable trinket")
+
+-- 5) Positional charges patterns must match without invalid capture index
+local matchedSingle, matchedPlural = false, false
+for _, pat in ipairs(ItemRack.CHARGES_PATTERNS) do
+  if string.find("1 Aufladung", pat) then matchedSingle = true end
+  if string.find("5 Aufladungen", pat) then matchedPlural = true end
+end
+assert(matchedSingle and matchedPlural,
+  "quest-3321: positional ITEM_SPELL_CHARGES must build valid Lua patterns")
+
+-- 6) Compact non-spaced DURABILITY_TEMPLATE (e.g. zhCN "耐久度 %d/%d") must not collapse to ""
+DURABILITY_TEMPLATE = "耐久度 %d/%d"
+ItemRack.InitTooltipPatterns()
+assert(ItemRack.DURABILITY_PATTERN ~= "",
+  "quest-3321: compact DURABILITY_TEMPLATE must not produce empty match-all pattern")
+tipLines = { "Item", "拾取后绑定", "饰品", "唯一", "耐久度 0/55" }
+redLines = { [5] = true }
+ItemRack.SnapshotInputsState = nil
+assert(ItemRack.RefreshQuickAccessMenuSnapshots(nil, "inventory_refresh") == true)
+assert(hasTrinketSnapshot("10418:0:0:0:0:0:0:0"),
+  "quest-3321: red 0-durability line in compact locale must not reject item")
+
+print("[QUEST 3321 POSITIONAL LOCALE PATTERNS LUA] Skill, reputation, specialty, addon-red, charges and compact durability checks passed.")
+`, 'quest-3321-positional-locale-tooltip-patterns');

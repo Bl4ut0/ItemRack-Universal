@@ -50,6 +50,14 @@ local function NativeSnapshot(id)
 		equip = equip, count = count, skipped = skipped, unavailable = unavailable }
 end
 
+local function SlotLabel(slot)
+	local real = ItemRack and ItemRack.SlotInfo and ItemRack.SlotInfo[slot] and ItemRack.SlotInfo[slot].real
+	if real and real ~= "" then
+		return ("%s (slot %d)"):format(real, slot)
+	end
+	return "slot " .. tostring(slot)
+end
+
 local function SlotValue(value)
 	if value == nil then return "ignored" end
 	return value == 0 and "empty" or tostring(value)
@@ -59,14 +67,15 @@ end
 -- and compare future native edits against the exact native snapshot.
 local function LinkConflict(name, gear, native)
 	if native.unavailable then
-		return name .. ": Blizzard item unavailable in slot " .. native.unavailable .. ". Retry after gear loads."
+		return ("%s: Blizzard item unavailable in %s. Wait for gear to load, or re-save/delete the Blizzard set and click Link."):format(
+			name, SlotLabel(native.unavailable))
 	end
 	local shared = false
 	for slot=1,19 do
 		local a, b = gear[slot], native.equip[slot]
 		if (a or 0) ~= (b or 0) then
-			return ("%s: different gear in slot %d (ItemRack %s, Blizzard %s)."):format(
-				name, slot, SlotValue(a), SlotValue(b))
+			return ("%s: different gear in %s (ItemRack %s, Blizzard %s). Save matching gear on both sides, or delete one copy and click Link."):format(
+				name, SlotLabel(slot), SlotValue(a), SlotValue(b))
 		end
 		if a ~= nil and a == b then shared = true end
 	end
@@ -79,7 +88,10 @@ local function Import(id, preview, link)
 	if not snapshot then return reason end
 	if not preview and InCombatLockdown() then return "Import is available out of combat." end
 	if link then
-		if snapshot.unavailable then return "Blizzard item unavailable in slot " .. snapshot.unavailable .. ". Retry after gear loads." end
+		if snapshot.unavailable then
+			return ("Blizzard item unavailable in %s. Wait for gear to load, or re-save/delete the Blizzard set and click Link."):format(
+				SlotLabel(snapshot.unavailable))
+		end
 		if not ItemRack.CanLinkEquipmentManager() or snapshot.equip[0] ~= nil then
 			return "This native set has unresolved or unsupported slots. Try Import to ItemRack."
 		end
@@ -138,7 +150,15 @@ local function Busy()
 		or ItemRack.HasActiveEquipmentTransaction() or ItemRack.AnythingLocked()
 end
 
-local function Export(name, linkNew, link, allowExisting)
+local function RefreshSyncWindow(statusMessage)
+	local window = ItemRackOpt and ItemRackOpt.EquipmentManagerWindow
+	if window and window.IsShown and window:IsShown() then
+		if window.Refresh then window:Refresh() end
+		if statusMessage and window.SetStatus then window:SetStatus(statusMessage) end
+	end
+end
+
+local function Export(name, linkNew, link, allowExisting, forceOverwrite)
 	local api = C_EquipmentSet
 	for _, method in ipairs({ "GetEquipmentSetIDs", "GetEquipmentSetInfo",
 		link and "SaveEquipmentSet" or "CreateEquipmentSet",
@@ -162,11 +182,11 @@ local function Export(name, linkNew, link, allowExisting)
 	end
 	if link then
 		local native = NativeSnapshot(link.id)
-		if not native or native.name ~= name or native.skipped > 0
-			or native.icon ~= link.icon or not SameGear(native.equip, link.gear) then
-			return "The linked Equipment Manager set has changed. Review it before saving."
+		if not native or native.name ~= name or (not forceOverwrite and (native.skipped > 0
+			or native.icon ~= link.icon or not SameGear(native.equip, link.gear))) then
+			return "The linked Equipment Manager set has changed. Click Sync to reconcile."
 		end
-		if SameGear(expected, link.sourceGear or link.gear) and (set.icon or 134400) == link.icon then return end
+		if not forceOverwrite and SameGear(expected, link.sourceGear or link.gear) and (set.icon or 134400) == link.icon then return end
 	else
 		local ids = Read(api, "GetEquipmentSetIDs")
 		if not Plain(ids, "table") then return "Equipment Manager set list is unavailable." end
@@ -267,16 +287,17 @@ end
 
 local pendingTransfer
 
-function ItemRack.TransferEquipmentManagerSet(name, mirror, notify)
+function ItemRack.TransferEquipmentManagerSet(name, mirror, notify, forceSync)
 	if pendingTransfer then return "An equipment transfer is already waiting for a swap." end
 	local set, link = LinkedSet(name)
 	if mirror and link then return "This ItemRack set is already linked." end
-	local message, saved, reason = Export(name, mirror, nil, true)
+	if forceSync and not link then return "Link this set before syncing." end
+	local message, saved, reason = Export(name, mirror, forceSync and link or nil, not forceSync, forceSync)
 	if reason ~= "needs_equipment" then
 		if mirror and saved then set.SkipEquipmentManagerAutoLink = nil end
 		return message, saved
 	end
-	local request = { name=name, set=set, gear=BaseGear(set), mirror=mirror, notify=notify }
+	local request = { name=name, set=set, gear=BaseGear(set), mirror=mirror, forceSync=forceSync, notify=notify }
 	if not request.gear then return message end
 	pendingTransfer = request
 	C_Timer.After(10, function()
@@ -294,13 +315,17 @@ function ItemRack.SyncEquippedSetToEquipmentManager(name, report)
 		pendingTransfer = nil
 		local set = ItemRackUser.Sets[name]
 		local gear = set == request.set and BaseGear(set)
-		if not gear or not SameGear(gear, request.gear) or (request.mirror and set.EquipmentManagerLink) then
+		if not gear or not SameGear(gear, request.gear)
+			or (request.mirror and set.EquipmentManagerLink)
+			or (request.forceSync and not set.EquipmentManagerLink) then
 			request.notify("The selected set changed before the transfer completed.")
 			return
 		end
-		local message, saved = Export(name, request.mirror, nil, true)
+		local link = request.forceSync and set.EquipmentManagerLink or nil
+		local message, saved = Export(name, request.mirror, link, not request.forceSync, request.forceSync)
 		if request.mirror and saved then set.SkipEquipmentManagerAutoLink = nil end
 		request.notify(message, saved)
+		RefreshSyncWindow()
 		return
 	end
 	if not ItemRack.CanLinkEquipmentManager() or not ValidName(name) then return end
@@ -310,10 +335,14 @@ function ItemRack.SyncEquippedSetToEquipmentManager(name, report)
 	if not link and not create then return end
 	local message, saved = Export(name, not link, link)
 	if message and (report or saved) then ItemRack.Print(message) end
+	RefreshSyncWindow(message)
 end
 
 local function MirrorSavedSet(_, name, fromEquipmentManager)
-	if not fromEquipmentManager then ItemRack.SyncEquippedSetToEquipmentManager(name, true) end
+	if not fromEquipmentManager then
+		ItemRack.SyncEquippedSetToEquipmentManager(name, true)
+	end
+	RefreshSyncWindow()
 end
 
 local pending
@@ -347,6 +376,23 @@ local function PromptNativeChange(name, set, link, snapshot, activate)
 				set.icon = native.icon
 				set.EquipmentManagerLink = { id = link.id, gear = native.equip, sourceGear=BaseGear(set), icon = native.icon }
 				ItemRack:FireItemRackEvent("ITEMRACK_SET_SAVED", name, true)
+				if ItemRack.UpdateCurrentSet then ItemRack.UpdateCurrentSet() end
+				if ItemRack.UpdateButtons then ItemRack.UpdateButtons() end
+				if ItemRackOpt then
+					if ItemRackOptFrame and ItemRackOptFrame.IsShown and ItemRackOptFrame:IsShown() then
+						local editing = ItemRackOptSetsName and ItemRackOptSetsName.GetText and ItemRackOptSetsName:GetText()
+						if editing == name and ItemRackOpt.ChangeEditingSet
+							and (not ItemRackOpt.HasUnsavedSetChanges or not ItemRackOpt.HasUnsavedSetChanges()) then
+							ItemRackOpt.ChangeEditingSet(name)
+						elseif ItemRackOpt.UpdateInv then
+							ItemRackOpt.UpdateInv()
+						end
+					end
+					if ItemRackOpt.EquipmentManagerWindow and ItemRackOpt.EquipmentManagerWindow.IsShown
+						and ItemRackOpt.EquipmentManagerWindow:IsShown() and ItemRackOpt.EquipmentManagerWindow.Refresh then
+						ItemRackOpt.EquipmentManagerWindow:Refresh()
+					end
+				end
 			end
 			if activate then ItemRack.EquipSet(name) end
 		end,
@@ -401,10 +447,11 @@ local function ObserveNative(event, succeeded, id)
 			local native = NativeSnapshot(link.id)
 			if native and native.name == name and native.skipped == 0 then
 				PromptNativeChange(name, set, link, native, activate)
-				if pending then return end
+				if pending then RefreshSyncWindow(); return end
 			end
 		end
 	end
+	RefreshSyncWindow()
 end
 
 local syncFrame
@@ -415,6 +462,7 @@ function ItemRack.InitEquipmentManagerSync()
 	pcall(syncFrame.RegisterEvent, syncFrame, "EQUIPMENT_SWAP_FINISHED")
 	syncFrame:SetScript("OnEvent", function(_, event, ...) ObserveNative(event, ...) end)
 	ItemRack:RegisterExternalEventListener("ITEMRACK_SET_SAVED", MirrorSavedSet)
+	ItemRack:RegisterExternalEventListener("ITEMRACK_SET_DELETED", function() RefreshSyncWindow() end)
 end
 
 local function OutfitStatus()
@@ -455,13 +503,63 @@ function ItemRack.GetEquipmentManagerSets()
 	local ids = Read(C_EquipmentSet, "GetEquipmentSetIDs")
 	if not Plain(ids, "table") then return sets end
 	for _, id in ipairs(ids) do
-		local name = Read(C_EquipmentSet, "GetEquipmentSetInfo", id)
+		local name, icon = Read(C_EquipmentSet, "GetEquipmentSetInfo", id)
 		if Plain(id, "number") and ValidName(name) then
-			table.insert(sets, { id = id, name = name })
+			table.insert(sets, { id = id, name = name, icon = Plain(icon, "number") and icon or 134400 })
 		end
 	end
 	table.sort(sets, function(a, b) return a.name < b.name end)
 	return sets
+end
+
+local function SyncLinkedEntry(name, preferNative, notify)
+	local set, link = LinkedSet(name)
+	if not set or not link then return "Link this set before syncing." end
+	local expected = BaseGear(set)
+	local native = NativeSnapshot(link.id)
+	if native and native.name == name and native.skipped == 0 then
+		local nativeChanged = native.icon ~= link.icon or not SameGear(native.equip, link.gear)
+		local irChanged = not expected or (set.icon or 134400) ~= link.icon or not SameGear(expected, link.sourceGear or link.gear)
+		if nativeChanged and (preferNative or not irChanged) then
+			PromptNativeChange(name, set, link, native, false)
+			return "Review the confirmation prompt for " .. name .. ".", true
+		end
+		if not nativeChanged and not irChanged then
+			return name .. " is already in sync.", true
+		end
+	end
+	return ItemRack.TransferEquipmentManagerSet(name, false, notify, true)
+end
+
+local function RemoveCatalogEntry(isNative, key, expectedName)
+	if Busy() then return "Remove is available out of combat." end
+	if isNative then
+		if not C_EquipmentSet or type(C_EquipmentSet.DeleteEquipmentSet) ~= "function" then
+			return "Equipment Manager delete is unavailable."
+		end
+		local liveName = Read(C_EquipmentSet, "GetEquipmentSetInfo", key)
+		if not Plain(liveName, "string") or liveName ~= expectedName then
+			return "Native set changed. Refresh and retry."
+		end
+		mirrorWrite = true
+		local ok = pcall(C_EquipmentSet.DeleteEquipmentSet, key)
+		mirrorWrite = nil
+		if not ok then return "Equipment Manager refused to delete " .. expectedName .. "." end
+		for _, set in pairs(ItemRackUser.Sets) do
+			if set.EquipmentManagerLink and set.EquipmentManagerLink.id == key then
+				set.EquipmentManagerLink = nil
+			end
+		end
+		return "Removed Blizzard set " .. expectedName .. ".", true
+	end
+	if not ItemRackUser.Sets[key] then return "ItemRack set already removed." end
+	if ItemRackOpt and ItemRackOpt.DeleteSet then
+		local deleted = ItemRackOpt.DeleteSet(key)
+		if deleted == false then return "Could not remove ItemRack set " .. key .. "." end
+	else
+		ItemRackUser.Sets[key] = nil
+	end
+	return "Removed ItemRack set " .. key .. ".", true
 end
 
 -- Process a fixed selection. Gear swaps may finish inline or on a later frame.
@@ -474,7 +572,7 @@ function ItemRack.RunEquipmentManagerBatch(command, entries, progress, finished,
 		local function complete(message, success)
 			if success then accepted = accepted + 1 end
 			progress(entry, message, success, index)
-			if index < #entries and (command == "export" or command == "mirror") then
+			if index < #entries and (command == "export" or command == "mirror" or command == "sync") then
 				-- Leave EndSetSwap before requesting another outfit.
 				C_Timer.After(0, advance)
 			else
@@ -488,6 +586,10 @@ function ItemRack.RunEquipmentManagerBatch(command, entries, progress, finished,
 			else
 				complete(Import(entry.key, false, command == "importsync"))
 			end
+		elseif command == "remove_native" then
+			complete(RemoveCatalogEntry(true, entry.key, entry.name))
+		elseif command == "remove_ir" then
+			complete(RemoveCatalogEntry(false, entry.key, entry.name))
 		elseif ItemRackUser.Sets[entry.key] ~= entry.set or entry.set.EquipmentManagerLink ~= entry.link then
 			complete("Set or link changed. Refresh and retry.")
 		elseif command == "unlink" then
@@ -496,6 +598,10 @@ function ItemRack.RunEquipmentManagerBatch(command, entries, progress, finished,
 			else
 				complete("Already unlinked.")
 			end
+		elseif command == "sync" then
+			local message, saved, waiting = SyncLinkedEntry(entry.key, entry.preferNative, complete)
+			if waiting then progress(entry, message, false, index, true)
+			elseif message then complete(message, saved) end
 		elseif command == "mirror" or command == "export" then
 			local message, saved, waiting = ItemRack.TransferEquipmentManagerSet(entry.key, command == "mirror", complete)
 			if waiting then progress(entry, message, false, index, true)
