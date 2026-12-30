@@ -2439,20 +2439,20 @@ local function ProcessZoneEventLegacy(reason)
 						
 						-- Clear active mount if needed
 						local keepMount = false
-						local activeMountEvents = getActiveMountEvents()
-						local topMountEvent = activeMountEvents[1]
-						local baseMountEvent = activeMountEvents[#activeMountEvents]
-						if topMountEvent and baseMountEvent and isMounted and events[topMountEvent] and events[topMountEvent].Active then
-							local baseMountSet = ItemRack.GetEventSet(baseMountEvent)
-							if hasNonRestoringMountLayer(activeMountEvents)
-							or not events[baseMountEvent].Unequip
+						local transitionActiveMountEvents = getActiveMountEvents()
+						local transitionTopMountEvent = transitionActiveMountEvents[1]
+						local transitionBaseMountEvent = transitionActiveMountEvents[#transitionActiveMountEvents]
+						if transitionTopMountEvent and transitionBaseMountEvent and isMounted and events[transitionTopMountEvent] and events[transitionTopMountEvent].Active then
+							local baseMountSet = ItemRack.GetEventSet(transitionBaseMountEvent)
+							if hasNonRestoringMountLayer(transitionActiveMountEvents)
+							or not events[transitionBaseMountEvent].Unequip
 							or (baseMountSet and ItemRackUser.Sets[baseMountSet] and ItemRackUser.Sets[baseMountSet].oldset == setname) then
 								keepMount = true
 							end
 						end
 
 						if keepMount then
-							ensureZoneEventBelowMount(eventName, baseMountEvent)
+							ensureZoneEventBelowMount(eventName, transitionBaseMountEvent)
 							ItemRack.Debug("Events", "  Zone event transition kept beneath active mount:", eventName)
 						else
 							table.insert(eventsToEquip, eventName)
@@ -2464,20 +2464,20 @@ local function ProcessZoneEventLegacy(reason)
 						-- First entry needs either an equip or an explicit history layer
 						-- beneath mounted gear, even if the visible items happen to match.
 						local keepMount = false
-						local activeMountEvents = getActiveMountEvents()
-						local topMountEvent = activeMountEvents[1]
-						local baseMountEvent = activeMountEvents[#activeMountEvents]
-						if topMountEvent and baseMountEvent and isMounted and events[topMountEvent] and events[topMountEvent].Active then
-							local baseMountSet = ItemRack.GetEventSet(baseMountEvent)
-							if hasNonRestoringMountLayer(activeMountEvents)
-							or not events[baseMountEvent].Unequip
+						local entryActiveMountEvents = getActiveMountEvents()
+						local entryTopMountEvent = entryActiveMountEvents[1]
+						local entryBaseMountEvent = entryActiveMountEvents[#entryActiveMountEvents]
+						if entryTopMountEvent and entryBaseMountEvent and isMounted and events[entryTopMountEvent] and events[entryTopMountEvent].Active then
+							local baseMountSet = ItemRack.GetEventSet(entryBaseMountEvent)
+							if hasNonRestoringMountLayer(entryActiveMountEvents)
+							or not events[entryBaseMountEvent].Unequip
 							or (baseMountSet and ItemRackUser.Sets[baseMountSet] and ItemRackUser.Sets[baseMountSet].oldset == setname) then
 								keepMount = true
 							end
 						end
 
 						if keepMount then
-							ensureZoneEventBelowMount(eventName, baseMountEvent)
+							ensureZoneEventBelowMount(eventName, entryBaseMountEvent)
 							ItemRack.Debug("Events", "  Zone event first entry kept beneath active mount:", eventName)
 						else
 							table.insert(eventsToEquip, eventName)
@@ -2493,15 +2493,15 @@ local function ProcessZoneEventLegacy(reason)
 				else
 					-- Active and same signature
 					local zoneCoveredByMount = false
-					local activeMountEvents = getActiveMountEvents()
-					local topMountEvent = activeMountEvents[1]
-					local baseMountEvent = activeMountEvents[#activeMountEvents]
-					if topMountEvent and baseMountEvent then
-						local topMountSet = ItemRack.GetEventSet(topMountEvent)
-						local baseMountSet = ItemRack.GetEventSet(baseMountEvent)
+					local coveredActiveMountEvents = getActiveMountEvents()
+					local coveredTopMountEvent = coveredActiveMountEvents[1]
+					local coveredBaseMountEvent = coveredActiveMountEvents[#coveredActiveMountEvents]
+					if coveredTopMountEvent and coveredBaseMountEvent then
+						local topMountSet = ItemRack.GetEventSet(coveredTopMountEvent)
+						local baseMountSet = ItemRack.GetEventSet(coveredBaseMountEvent)
 						local mountSetData = baseMountSet and ItemRackUser.Sets[baseMountSet]
-						zoneCoveredByMount = (hasNonRestoringMountLayer(activeMountEvents)
-							or not events[baseMountEvent].Unequip
+						zoneCoveredByMount = (hasNonRestoringMountLayer(coveredActiveMountEvents)
+							or not events[coveredBaseMountEvent].Unequip
 							or (mountSetData and mountSetData.oldset == setname))
 							and (ItemRackUser.CurrentSet == topMountSet or ItemRack.IsSetEquipped(topMountSet))
 					end
