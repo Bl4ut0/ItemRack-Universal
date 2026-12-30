@@ -25,6 +25,17 @@ ItemRack.IsPlayerMoving = ItemRack.IsPlayerMoving or function()
 	return ItemRack.PlayerIsMoving or false
 end
 
+-- Record movement even when later event work is deferred. Forever secret
+-- speed falls back to this flag, so a dropped STOPPED_MOVING leaves OnMovement
+-- believing the player is still running.
+function ItemRack.RecordPlayerMovement(event)
+	if event == "PLAYER_STARTED_MOVING" then
+		ItemRack.PlayerIsMoving = true
+	elseif event == "PLAYER_STOPPED_MOVING" then
+		ItemRack.PlayerIsMoving = false
+	end
+end
+
 
 -- Script events execute arbitrary Lua and ItemRackEvents is a shared global
 -- SavedVariable that any addon can modify. Keep the active approval snapshot
@@ -1688,6 +1699,15 @@ function ItemRack.PushEvent(eventName, belowEventName)
 					observed[slot] = activePlan.targets[slot]
 				end
 				if observed[slot] == nil then observed[slot] = ItemRack.GetID(slot) end
+				-- If the mount set is already worn, do not remember those items as
+				-- the restore target. A dropped dismount restore would otherwise
+				-- make every later stop/dismount put the mount set back on.
+				if ItemRack.ResolveMountRestoreSlot then
+					observed[slot] = ItemRack.ResolveMountRestoreSlot(eventName, setname, slot, slots[slot], observed[slot])
+				end
+			end
+			if ItemRack.RememberMountRestoreState then
+				ItemRack.RememberMountRestoreState(eventName, setname, baseSetName, observed)
 			end
 		else
 			blockedReason = reason
@@ -1909,6 +1929,10 @@ function ItemRack.ProcessingFrameOnEvent(self,event,...)
 	if event == "UNIT_AURA" and select(1,...) ~= "player" and not ItemRack.HasUnitAuraScriptTrigger then
 		return
 	end
+	-- Keep the secret-speed fallback honest even if this event is deferred.
+	if event == "PLAYER_STARTED_MOVING" or event == "PLAYER_STOPPED_MOVING" then
+		ItemRack.RecordPlayerMovement(event)
+	end
 	if ItemRack.IsAutomaticSwapBlocked and ItemRack.IsAutomaticSwapBlocked() then
 		QueueDeferredScriptEvent(event,...)
 		ItemRack.Debug("Events", "Event processing deferred while automatic swaps are suspended:", event)
@@ -1928,7 +1952,7 @@ function ItemRack.ProcessingFrameOnEvent(self,event,...)
 	if event == "UNIT_AURA" and arg1 == "player" then
 		ItemRack.StartTimer("EventsBuffTimer")
 	elseif event == "PLAYER_STARTED_MOVING" or event == "PLAYER_STOPPED_MOVING" then
-		ItemRack.PlayerIsMoving = (event == "PLAYER_STARTED_MOVING")
+		ItemRack.RecordPlayerMovement(event)
 		ItemRack.StartTimer("EventsBuffTimer")
 		local moving = false
 		local ok, res = pcall(function()
@@ -2415,20 +2439,20 @@ local function ProcessZoneEventLegacy(reason)
 						
 						-- Clear active mount if needed
 						local keepMount = false
-						local activeMountEvents = getActiveMountEvents()
-						local topMountEvent = activeMountEvents[1]
-						local baseMountEvent = activeMountEvents[#activeMountEvents]
-						if topMountEvent and baseMountEvent and isMounted and events[topMountEvent] and events[topMountEvent].Active then
-							local baseMountSet = ItemRack.GetEventSet(baseMountEvent)
-							if hasNonRestoringMountLayer(activeMountEvents)
-							or not events[baseMountEvent].Unequip
+						local transitionActiveMountEvents = getActiveMountEvents()
+						local transitionTopMountEvent = transitionActiveMountEvents[1]
+						local transitionBaseMountEvent = transitionActiveMountEvents[#transitionActiveMountEvents]
+						if transitionTopMountEvent and transitionBaseMountEvent and isMounted and events[transitionTopMountEvent] and events[transitionTopMountEvent].Active then
+							local baseMountSet = ItemRack.GetEventSet(transitionBaseMountEvent)
+							if hasNonRestoringMountLayer(transitionActiveMountEvents)
+							or not events[transitionBaseMountEvent].Unequip
 							or (baseMountSet and ItemRackUser.Sets[baseMountSet] and ItemRackUser.Sets[baseMountSet].oldset == setname) then
 								keepMount = true
 							end
 						end
 
 						if keepMount then
-							ensureZoneEventBelowMount(eventName, baseMountEvent)
+							ensureZoneEventBelowMount(eventName, transitionBaseMountEvent)
 							ItemRack.Debug("Events", "  Zone event transition kept beneath active mount:", eventName)
 						else
 							table.insert(eventsToEquip, eventName)
@@ -2440,20 +2464,20 @@ local function ProcessZoneEventLegacy(reason)
 						-- First entry needs either an equip or an explicit history layer
 						-- beneath mounted gear, even if the visible items happen to match.
 						local keepMount = false
-						local activeMountEvents = getActiveMountEvents()
-						local topMountEvent = activeMountEvents[1]
-						local baseMountEvent = activeMountEvents[#activeMountEvents]
-						if topMountEvent and baseMountEvent and isMounted and events[topMountEvent] and events[topMountEvent].Active then
-							local baseMountSet = ItemRack.GetEventSet(baseMountEvent)
-							if hasNonRestoringMountLayer(activeMountEvents)
-							or not events[baseMountEvent].Unequip
+						local entryActiveMountEvents = getActiveMountEvents()
+						local entryTopMountEvent = entryActiveMountEvents[1]
+						local entryBaseMountEvent = entryActiveMountEvents[#entryActiveMountEvents]
+						if entryTopMountEvent and entryBaseMountEvent and isMounted and events[entryTopMountEvent] and events[entryTopMountEvent].Active then
+							local baseMountSet = ItemRack.GetEventSet(entryBaseMountEvent)
+							if hasNonRestoringMountLayer(entryActiveMountEvents)
+							or not events[entryBaseMountEvent].Unequip
 							or (baseMountSet and ItemRackUser.Sets[baseMountSet] and ItemRackUser.Sets[baseMountSet].oldset == setname) then
 								keepMount = true
 							end
 						end
 
 						if keepMount then
-							ensureZoneEventBelowMount(eventName, baseMountEvent)
+							ensureZoneEventBelowMount(eventName, entryBaseMountEvent)
 							ItemRack.Debug("Events", "  Zone event first entry kept beneath active mount:", eventName)
 						else
 							table.insert(eventsToEquip, eventName)
@@ -2469,15 +2493,15 @@ local function ProcessZoneEventLegacy(reason)
 				else
 					-- Active and same signature
 					local zoneCoveredByMount = false
-					local activeMountEvents = getActiveMountEvents()
-					local topMountEvent = activeMountEvents[1]
-					local baseMountEvent = activeMountEvents[#activeMountEvents]
-					if topMountEvent and baseMountEvent then
-						local topMountSet = ItemRack.GetEventSet(topMountEvent)
-						local baseMountSet = ItemRack.GetEventSet(baseMountEvent)
+					local coveredActiveMountEvents = getActiveMountEvents()
+					local coveredTopMountEvent = coveredActiveMountEvents[1]
+					local coveredBaseMountEvent = coveredActiveMountEvents[#coveredActiveMountEvents]
+					if coveredTopMountEvent and coveredBaseMountEvent then
+						local topMountSet = ItemRack.GetEventSet(coveredTopMountEvent)
+						local baseMountSet = ItemRack.GetEventSet(coveredBaseMountEvent)
 						local mountSetData = baseMountSet and ItemRackUser.Sets[baseMountSet]
-						zoneCoveredByMount = (hasNonRestoringMountLayer(activeMountEvents)
-							or not events[baseMountEvent].Unequip
+						zoneCoveredByMount = (hasNonRestoringMountLayer(coveredActiveMountEvents)
+							or not events[coveredBaseMountEvent].Unequip
 							or (mountSetData and mountSetData.oldset == setname))
 							and (ItemRackUser.CurrentSet == topMountSet or ItemRack.IsSetEquipped(topMountSet))
 					end
@@ -3066,6 +3090,10 @@ function ItemRack.CheckForMountedEvents()
 	elseif _refreshMountState > 1 then
 		_refreshMountState = _refreshMountState - 1
 	end
+	-- Mount state can stay unchanged while movement or worn gear drifts, for
+	-- example after a missed STOPPED_MOVING or a restore that never submitted.
+	-- Re-evaluate Buff/OnMovement and orphaned mount-set items on every poll.
+	ItemRack.ProcessBuffEvent()
 	ItemRack.ProcessSwimmingEvent()
 end
 
@@ -3195,6 +3223,124 @@ function ItemRack.ProcessBuffEvent()
 	end
 	if ItemRack.EvaluateDualStateEvents then
 		ItemRack.EvaluateDualStateEvents()
+	end
+	if ItemRack.RestoreOrphanedMountGear then
+		ItemRack.RestoreOrphanedMountGear()
+	end
+end
+
+function ItemRack.RememberMountRestoreState(eventName, setname, baseSetName, observed)
+	local eventData = ItemRackEvents and ItemRackEvents[eventName]
+	if not eventData or not eventData.Anymount then return end
+	if type(baseSetName) == "string" and baseSetName ~= "" and baseSetName ~= setname
+	and string.sub(baseSetName, 1, 1) ~= "~" and ItemRackUser.Sets[baseSetName] then
+		ItemRackUser.EventRestoreSet = baseSetName
+	end
+	if type(observed) == "table" then
+		ItemRackUser.EventRestoreGear = ItemRackUser.EventRestoreGear or {}
+		for slot, id in pairs(observed) do
+			if type(slot) == "number" then
+				ItemRackUser.EventRestoreGear[slot] = id
+			end
+		end
+	end
+end
+
+function ItemRack.ResolveMountRestoreSlot(eventName, setname, slot, target, observed)
+	local eventData = ItemRackEvents and ItemRackEvents[eventName]
+	if not eventData or not eventData.Anymount or target == nil or observed == nil then
+		return observed
+	end
+	local matches = ItemRack.MatchesStoredItemID
+	local wornIsMountItem = matches and matches(target, observed) or target == observed
+	if not wornIsMountItem then
+		return observed
+	end
+	local restoreGear = ItemRackUser and ItemRackUser.EventRestoreGear
+	if restoreGear and restoreGear[slot] ~= nil then
+		local restored = restoreGear[slot]
+		local restoredIsMount = matches and matches(target, restored) or target == restored
+		if not restoredIsMount then
+			return restored
+		end
+	end
+	local restoreSetName = ItemRackUser and ItemRackUser.EventRestoreSet
+	local restoreSet = restoreSetName and restoreSetName ~= setname and ItemRackUser.Sets[restoreSetName]
+	local restoreID = restoreSet and restoreSet.equip and restoreSet.equip[slot]
+	if restoreID ~= nil then
+		return restoreID
+	end
+	return observed
+end
+
+function ItemRack.MountSetIsWorn(setname)
+	local set = setname and ItemRackUser and ItemRackUser.Sets and ItemRackUser.Sets[setname]
+	if not set or type(set.equip) ~= "table" or not ItemRack.GetID then
+		return false
+	end
+	local matches = ItemRack.MatchesStoredItemID
+	local checked = false
+	for slot, target in pairs(set.equip) do
+		if type(slot) == "number" and target and target ~= 0 then
+			checked = true
+			local worn = ItemRack.GetID(slot)
+			local ok = matches and matches(target, worn) or target == worn
+			if not ok then
+				return false
+			end
+		end
+	end
+	return checked
+end
+
+function ItemRack.RestoreOrphanedMountGear()
+	if ItemRackUser.EnableEvents == "OFF" then return end
+	if ItemRack.IsAutomaticSwapBlocked and ItemRack.IsAutomaticSwapBlocked() then return end
+	if ItemRack.NowCasting or (InCombatLockdown and InCombatLockdown())
+	or (ItemRack.IsPlayerReallyDead and ItemRack.IsPlayerReallyDead()) then
+		return
+	end
+	if ItemRack.EventFramePendingTargets and next(ItemRack.EventFramePendingTargets) then
+		return
+	end
+	if ItemRack.EventFramePlanActive or ItemRack.SetSwapping then
+		return
+	end
+	local enabled = ItemRackUser.Events and ItemRackUser.Events.Enabled
+	if not enabled then return end
+	local currentlyMounted = IsMounted() and not UnitOnTaxi("player")
+	local moving = ItemRack.IsPlayerMoving and ItemRack.IsPlayerMoving()
+	local state = ItemRack.EnsureEventFrameState and ItemRack.EnsureEventFrameState()
+	for eventName in pairs(enabled) do
+		local eventData = ItemRackEvents[eventName]
+		if eventData and eventData.Type == "Buff" and eventData.Anymount and eventData.Unequip then
+			local setname = ItemRack.GetEventSet(eventName)
+			local ownsFrame = state and state.byEvent and state.byEvent[eventName] ~= nil
+			local desired = currentlyMounted and (not eventData.OnMovement or moving)
+			if not desired and not ownsFrame and ItemRack.MountSetIsWorn(setname) then
+				local restoreSet = ItemRackUser.EventRestoreSet
+				if restoreSet == setname then restoreSet = nil end
+				if (not restoreSet or not ItemRackUser.Sets[restoreSet])
+				and ItemRackUser.CurrentSet and ItemRackUser.CurrentSet ~= setname
+				and ItemRackUser.Sets[ItemRackUser.CurrentSet] then
+					restoreSet = ItemRackUser.CurrentSet
+				end
+				if restoreSet and ItemRackUser.Sets[restoreSet] and ItemRack.EquipSet then
+					ItemRack.Debug("Events", "Restoring orphaned mount-set gear to", restoreSet)
+					ItemRack.EquipSet(restoreSet)
+					return
+				end
+				local restoreGear = ItemRackUser.EventRestoreGear
+				if type(restoreGear) == "table" and next(restoreGear) then
+					ItemRackUser.Sets["~MountRestore"] = { equip = restoreGear }
+					ItemRack.IsEventEquipment = true
+					ItemRack.EquipSet("~MountRestore")
+					ItemRack.IsEventEquipment = nil
+					ItemRackUser.Sets["~MountRestore"] = nil
+					return
+				end
+			end
+		end
 	end
 end
 

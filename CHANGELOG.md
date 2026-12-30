@@ -4,6 +4,7 @@ All notable changes to the TBC Anniversary port of ItemRack will be documented i
 
 ## [Development]
 
+- **Mount / On Movement set self-heal**: Forever secret `GetUnitSpeed` falls back to `PLAYER_STARTED_MOVING` / `PLAYER_STOPPED_MOVING`. Those events are now recorded even when automatic swaps or bag data defer processing, the mounted poller re-evaluates movement and worn gear every tick, a dropped combat restore is retried after `PLAYER_REGEN_ENABLED` even if lockdown lifts late, and a dismounted character still wearing the mount set is restored to the pre-mount set by comparing equipped items. Remounting after that stuck state no longer snapshots the mount set as its own restore target.
 
 ## [4.61-beta2] - 2026-12-30
 - **Localized tooltip requirement crash (`invalid capture index`)**: Fixed a Lua error (`ItemRack.lua:4325: invalid capture index` during `InitButtons` / bag & bank updates, e.g. after receiving Quest 3321's *Glimmering Mithril Insignia*) on non-English clients whose Blizzard tooltip strings use positional format tokens like `%1$s` and `%2$d`, and fixed compact non-spaced durability templates.

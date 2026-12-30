@@ -63,6 +63,8 @@ hard to reproduce manually on a character with only a few saved sets.
 
 ## User-report regression workflow
 
+December 30, 2026 Darren mount-set stuck report (WoW Forever, On Movement + Any mount): after mounting and moving, the mount set could remain equipped while dismounted, stopped, and fighting. A later mount/move/stop cycle then kept the mount set because the restore snapshot had recorded the already-worn mount items. Named permanent regression `reported-mount-set-stuck-automation` in `.tools/test_mount_movement_lua.js` failed on upstream `dev` 73e4c45 for missed `PLAYER_STOPPED_MOVING` with readable speed, dropped stop events during automatic-swap holds and unreadied bags, late lockdown after `PLAYER_REGEN_ENABLED`, orphaned mount-set items while dismounted, remount/move/stop after that stuck state, and reload while dismounted in the mount set. The same suite covers the happy-path mount/move/stop/dismount cycle, secret-speed movement events, combat deferral, and a manual primary-set hotkey. Offline Fengari models production `ProcessBuffEvent`, `CheckForMountedEvents`, `PushEvent`/`PopEvent`, `TryReconcileEventFrames`, `EquipSet`, `OnLeavingCombatOrDeath`, and `DelayedCombatQueue`; it does not prove live Forever event ordering. Client acceptance: on Forever 1.60.x with Any mount + On Movement, mount and move, stop, dismount, take a fight that forces a dismount, `/reload` while wearing the mount set dismounted, and confirm the pre-mount set returns without the primary-set hotkey.
+
 December 29, 2026 Quest 3321 (`"Did you lose this?"` / Glimmering Mithril
 Insignia) `invalid capture index` report: the user reported
 `ItemRack.lua:4325: invalid capture index` from `RefreshQuickAccessMenuSnapshots`
