@@ -2,6 +2,7 @@ __ Development __
 
 - Mount / On Movement automation now recovers if you dismount or stop and the mount set stays equipped. Movement events are remembered during loading screens, combat-end restores retry if lockdown lifts late, and remounting after a stuck mount set restores the set you had on before mounting.
 - Forever biome sets marked Out of Combat Only now drop when combat starts and return when combat ends.
+- Channel-end handling no longer compares secret spell names on Forever.
 
 __ New in 4.61-beta2 - By Bl4ut0 __
 - Fixed an "invalid capture index" Lua error on login/reload and bag or bank changes (such as with Glimmering Mithril Insignia from Quest 3321) on non-English clients using positional tooltip format strings (%1$s, %2$d).

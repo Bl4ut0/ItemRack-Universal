@@ -67,6 +67,8 @@ December 30, 2026 Darren mount-set stuck report (WoW Forever, On Movement + Any 
 
 December 30, 2026 Forever Biome `OutOfCombatOnly` combat refresh: `ProcessBiomeEvent` already treated combat as an exclusion, but production never called it on `PLAYER_REGEN_DISABLED` / `PLAYER_REGEN_ENABLED`. `.tools/test_biome_events_lua.js` now drives `OnEnteringCombat` and `RunAllEvents("OnLeavingCombatOrDeath")` and failed before those hooks existed. Live Forever acceptance: stand in a city with an Out of Combat Only social biome set, enter combat, leave combat, and confirm the social set drops and returns without zoning.
 
+December 30, 2026 Forever secret channel names: `OnCastingStop` compared `UnitChannelInfo("player")` to the stored channel spell. `.tools/test_event_integration_lua.js` case `forever-secret-channel-name` fails if that comparison runs on a secret value, and passes when the secret is ignored and the casting hold still clears. Live Forever acceptance: channel a spell and confirm no secret-value Lua error when the channel ends.
+
 December 29, 2026 Quest 3321 (`"Did you lose this?"` / Glimmering Mithril
 Insignia) `invalid capture index` report: the user reported
 `ItemRack.lua:4325: invalid capture index` from `RefreshQuickAccessMenuSnapshots`
