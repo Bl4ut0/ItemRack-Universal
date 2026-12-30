@@ -2251,6 +2251,16 @@ function ItemRack.DelayedCombatQueue()
 		return
 	end
 	ItemRack.ProcessCombatQueue()
+	-- PLAYER_REGEN_ENABLED can fire before InCombatLockdown() lifts. The first
+	-- combat-exit pass then leaves event-frame restores pending; finish them here.
+	if ItemRack.RetryBlockedEventFrames then
+		ItemRack.RetryBlockedEventFrames()
+	elseif ItemRack.TryReconcileEventFrames then
+		ItemRack.TryReconcileEventFrames(true)
+	end
+	if ItemRack.ProcessBuffEvent then
+		ItemRack.ProcessBuffEvent()
+	end
 	if ItemRack.ProcessPendingSetBinding then
 		ItemRack.ProcessPendingSetBinding("delayed combat queue")
 	end

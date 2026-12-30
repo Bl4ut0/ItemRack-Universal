@@ -57,3 +57,4 @@ node_modules/
 .release-audit/
 !.tools/test_queue_pause_lua.js
 !.tools/test_equipment_integrations_lua.js
+!.tools/test_mount_movement_lua.js
