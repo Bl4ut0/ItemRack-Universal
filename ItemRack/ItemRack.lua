@@ -2193,7 +2193,9 @@ function ItemRack.OnCastingStop(self,event,unit,castID,spellID)
 		else
 			if ItemRack.NowChannelingSpell then
 				local spellName = UnitChannelInfo("player")
-				if spellName and event == "UNIT_SPELLCAST_SUCCEEDED" and spellName == ItemRack.NowChannelingSpell then
+				if spellName and not (issecretvalue and issecretvalue(spellName))
+				and not (issecretvalue and issecretvalue(ItemRack.NowChannelingSpell))
+				and event == "UNIT_SPELLCAST_SUCCEEDED" and spellName == ItemRack.NowChannelingSpell then
 					--When channeling, a UNIT_SPELLCAST_SUCCEEDED event will fire immediately after starting.
 					--If this comes in for our channeled spell, ignore this event and wait for the UNIT_SPELLCAST_CHANNEL_STOP to fire.
 					return

@@ -358,3 +358,27 @@ assert(ItemRackSettings.DefaultZoneAdditionsApplied["PVP:Darkspear Islands"] == 
 print('[DARKSPEAR ZONE LUA] Default inclusion, one-time migration, preserved custom zones and removal persistence passed.')
 `, 'darkspear-pvp-zone');
 }
+
+runLua(String.raw`
+local secret = setmetatable({}, { __eq = function() error('secret comparison') end })
+function issecretvalue(value) return rawequal(value, secret) end
+function UnitChannelInfo() return secret end
+ItemRack = {
+  NowCasting = 'cast-1',
+  NowChannelingSpell = 'Mind Flay',
+  CombatQueue = {},
+  SetsWaiting = {},
+  Debug = function() end,
+  ProcessCombatQueue = function() end,
+  RunAllEvents = function() end,
+  RetryBlockedEventFrames = function() end,
+  ProcessPendingSetBinding = function() end,
+  OnSpellSucceed = function() end,
+  AnythingLocked = function() return false end,
+}
+${extractFunction('ItemRack/ItemRack.lua', 'ItemRack.OnCastingStop')}
+local ok, err = pcall(ItemRack.OnCastingStop, nil, 'UNIT_SPELLCAST_SUCCEEDED', 'player', 'cast-1')
+assert(ok, 'forever-secret-channel-name: OnCastingStop must not compare a secret channel name: '..tostring(err))
+assert(ItemRack.NowCasting == nil, 'secret channel names must still release the casting hold')
+print('[SECRET CHANNEL NAME LUA] OnCastingStop ignored a secret UnitChannelInfo value.')
+`, 'forever-secret-channel-name');

@@ -63,6 +63,8 @@ hard to reproduce manually on a character with only a few saved sets.
 
 ## User-report regression workflow
 
+December 30, 2026 Forever secret channel names: `OnCastingStop` compared `UnitChannelInfo("player")` to the stored channel spell. `.tools/test_event_integration_lua.js` case `forever-secret-channel-name` fails if that comparison runs on a secret value, and passes when the secret is ignored and the casting hold still clears. Live Forever acceptance: channel a spell and confirm no secret-value Lua error when the channel ends.
+
 December 29, 2026 Quest 3321 (`"Did you lose this?"` / Glimmering Mithril
 Insignia) `invalid capture index` report: the user reported
 `ItemRack.lua:4325: invalid capture index` from `RefreshQuickAccessMenuSnapshots`

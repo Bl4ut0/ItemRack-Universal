@@ -4,6 +4,7 @@ All notable changes to the TBC Anniversary port of ItemRack will be documented i
 
 ## [Development]
 
+- **Secret channel names on Forever**: `OnCastingStop` no longer compares `UnitChannelInfo` results when they are secret values.
 
 ## [4.61-beta2] - 2026-12-30
 - **Localized tooltip requirement crash (`invalid capture index`)**: Fixed a Lua error (`ItemRack.lua:4325: invalid capture index` during `InitButtons` / bag & bank updates, e.g. after receiving Quest 3321's *Glimmering Mithril Insignia*) on non-English clients whose Blizzard tooltip strings use positional format tokens like `%1$s` and `%2$d`, and fixed compact non-spaced durability templates.

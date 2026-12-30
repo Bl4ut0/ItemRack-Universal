@@ -1,5 +1,7 @@
 __ Development __
 
+- Channel-end handling no longer compares secret spell names on Forever.
+
 __ New in 4.61-beta2 - By Bl4ut0 __
 - Fixed an "invalid capture index" Lua error on login/reload and bag or bank changes (such as with Glimmering Mithril Insignia from Quest 3321) on non-English clients using positional tooltip format strings (%1$s, %2$d).
 - Equipment Manager Sync: redesigned as a compact grey side breakout beside the ItemRack Options window with mouse-wheel scrollable self-updating lists, four grey buttons (Link/Unlink, Sync, Add, Remove), double-click to edit in Sets, slot-named warnings, and automatic UI refresh after confirming Equipment Manager changes.
