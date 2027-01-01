@@ -4,8 +4,9 @@ All notable changes to the TBC Anniversary port of ItemRack will be documented i
 
 ## [Development]
 
-- Keep shared custom script events when an alt logs in first after upgrading from 4.60 or declines the approval prompt. Each character still approves scripts separately.
 
+## [4.61-beta4] - 2027-01-01
+- Keep shared custom script events when an alt logs in first after upgrading from 4.60 or declines the approval prompt. Each character still approves scripts separately.
 
 ## [4.61-beta3] - 2026-12-30
 - **Mount / On Movement set self-heal**: Forever secret `GetUnitSpeed` falls back to `PLAYER_STARTED_MOVING` / `PLAYER_STOPPED_MOVING`. Those events are now recorded even when automatic swaps or bag data defer processing, the mounted poller re-evaluates movement and worn gear every tick, a dropped combat restore is retried after `PLAYER_REGEN_ENABLED` even if lockdown lifts late, and a dismounted character still wearing the mount set is restored to the pre-mount set by comparing equipped items. Remounting after that stuck state no longer snapshots the mount set as its own restore target.

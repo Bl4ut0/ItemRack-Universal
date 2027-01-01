@@ -1,4 +1,6 @@
 __ Development __
+
+__ New in 4.61-beta4 - By Bl4ut0 __
 - Preserve shared scripts when an alt logs in first after upgrading from 4.60 or declines a script approval prompt. Approval stays character-specific.
 
 __ New in 4.61-beta3 - By Bl4ut0 __
