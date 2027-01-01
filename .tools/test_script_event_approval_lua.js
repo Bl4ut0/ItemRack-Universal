@@ -244,8 +244,35 @@ check(not ItemRack.IsScriptEventApproved("Falling"), "alt must not inherit appro
 ItemRack.RemoveUnapprovedScriptEvents()
 check(ItemRackEvents.Falling and ItemRackEvents.Falling.Script == script,
   "falling-script-main-relog-alt-logout: alt logout must preserve main script")
+local alt=ItemRackUser
+local function declineOnAlt()
+  local ok,why=ItemRack.RequestScriptEventApproval("Falling",true)
+  assert(not ok and why=="approval pending")
+  StaticPopupDialogs.ITEMRACK_APPROVE_SCRIPT_EVENT.OnCancel()
+  check(ItemRackEvents.Falling and ItemRackEvents.Falling.Script==script,
+    "alt-declines-shared-script: rejection must preserve the account definition")
+  check(not ItemRack.IsScriptEventApproved("Falling") and not alt.Events.Enabled.Falling
+    and not alt.Events.ScriptApprovals.Falling,"alt-declines-shared-script: no execution permission")
+end
+declineOnAlt()
+ItemRack.RemoveUnapprovedScriptEvents()
+-- 4.60 has no account retention records. The first login may be an alt.
+ItemRackSettings.RetainedScripts=nil
+reload()
+check(not ItemRack.IsScriptEventApproved("Falling"),"legacy-alt-first: never inherit trust")
+ItemRackEvents.InjectedLater={Type="Script",Trigger="PLAYER_STARTED_MOVING",Script="Unexpected=true"}
+ItemRack.RemoveUnapprovedScriptEvents()
+check(ItemRackEvents.Falling and ItemRackEvents.Falling.Script==script
+  and ItemRackSettings.RetainedScripts.Falling.Script==script,
+  "legacy-alt-first: keep a pre-upgrade script even before the main logs in")
+check(not ItemRackEvents.InjectedLater,"legacy-alt-first: remove additions after initialization")
+reload()
+declineOnAlt()
+ItemRack.RemoveUnapprovedScriptEvents()
 ItemRackUser = main
 reload()
+check(ItemRack.IsScriptEventApproved("Falling") and main.Events.Enabled.Falling,
+  "legacy-alt-first: original character retains approval and enablement")
 ItemRack.TimerPool,ItemRack.Timers = {},{}
 ItemRackFrame = {Show=function() end, Hide=function() end}
 ${timers}

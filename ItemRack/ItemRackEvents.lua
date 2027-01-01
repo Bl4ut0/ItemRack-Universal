@@ -148,6 +148,17 @@ local function InitializeScriptEventApprovals()
 		elseif valid and ScriptApprovalMatches(lastApprovedScriptEvents[eventName],eventName,eventData) then
 			approvedScriptEvents[eventName] = ScriptApprovalRecord(
 				eventName,eventData,lastApprovedScriptEvents[eventName].ApprovedBy)
+		elseif valid and saved == nil and ItemRackSettings and not bundledScriptEvents[eventName]
+		and not lastApprovedScriptEvents[eventName] then
+			-- 4.60 stored approvals only on the authoring character. Snapshot
+			-- existing definitions once, without granting permission to run.
+			retainedScripts[eventName] = ScriptApprovalRecord(eventName,eventData,"retained")
+		end
+	end
+	if saved == nil and ItemRackSettings then
+		ItemRackSettings.RetainedScripts = {}
+		for name,record in pairs(retainedScripts) do
+			ItemRackSettings.RetainedScripts[name] = ScriptApprovalRecord(name,record,"retained")
 		end
 	end
 end
@@ -241,6 +252,13 @@ end
 local function DiscardUnapprovedScriptEvent(eventName,reason,quiet)
 	local enabled = ItemRackUser and ItemRackUser.Events and ItemRackUser.Events.Enabled
 	if type(enabled) == "table" and eventName ~= nil then enabled[eventName] = nil end
+	-- Declining an account script only disables it on this character.
+	if ScriptApprovalMatches(retainedScripts[eventName],eventName,ItemRackEvents and ItemRackEvents[eventName]) then
+		if not quiet then
+			ItemRack.Print("Kept shared script event \""..SafeScriptEventLabel(eventName).."\" disabled on this character.")
+		end
+		return "retained"
+	end
 	local fallback = lastApprovedScriptEvents[eventName] or bundledScriptEvents[eventName]
 	if fallback and ValidateScriptEvent(eventName,fallback) then
 		ItemRackEvents[eventName] = {
@@ -988,7 +1006,7 @@ function ItemRack.RequestScriptEventApproval(eventName,enableAfterApproval)
 	}
 	local prompt = "ItemRack script events execute arbitrary Lua with addon-level access. Only approve code you wrote or reviewed.\n\nEvent: "
 		..SafeScriptEventLabel(eventName).."\nTrigger: "..SafeScriptEventLabel(eventData.Trigger)
-		.."\n\nApprove this exact trigger and script? Any later change will disable it again. Rejecting removes a new event or restores its last approved version."
+		.."\n\nApprove this exact trigger and script? Any later change will disable it again. Declining keeps saved shared scripts disabled on this character and discards unapproved changes."
 	local popup = StaticPopup_Show("ITEMRACK_APPROVE_SCRIPT_EVENT",prompt)
 	if not popup then
 		pendingScriptApproval = nil

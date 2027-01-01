@@ -63,6 +63,14 @@ hard to reproduce manually on a character with only a few saved sets.
 
 ## User-report regression workflow
 
+January 1, 2027. In `.tools/test_script_event_approval_lua.js`, both
+`legacy-alt-first` and `alt-declines-shared-script` reproduced deletion before
+their fixes. The first models a 4.60 account without retention records and
+checks that later injections are discarded. The second declines the real
+prompt on an alt and checks source, approval and enablement after switching
+back. In WoW, verify an alt-first upgrade on a backed-up profile, decline on
+the alt, restart and confirm the main's event still runs and the alt's does not.
+
 December 30, 2026 Darren mount-set stuck report (WoW Forever, On Movement + Any mount): after mounting and moving, the mount set could remain equipped while dismounted, stopped, and fighting. A later mount/move/stop cycle then kept the mount set because the restore snapshot had recorded the already-worn mount items. Named permanent regression `reported-mount-set-stuck-automation` in `.tools/test_mount_movement_lua.js` failed on upstream `dev` 73e4c45 for missed `PLAYER_STOPPED_MOVING` with readable speed, dropped stop events during automatic-swap holds and unreadied bags, late lockdown after `PLAYER_REGEN_ENABLED`, orphaned mount-set items while dismounted, remount/move/stop after that stuck state, and reload while dismounted in the mount set. The same suite covers the happy-path mount/move/stop/dismount cycle, secret-speed movement events, combat deferral, and a manual primary-set hotkey. Offline Fengari models production `ProcessBuffEvent`, `CheckForMountedEvents`, `PushEvent`/`PopEvent`, `TryReconcileEventFrames`, `EquipSet`, `OnLeavingCombatOrDeath`, and `DelayedCombatQueue`; it does not prove live Forever event ordering. Client acceptance: on Forever 1.60.x with Any mount + On Movement, mount and move, stop, dismount, take a fight that forces a dismount, `/reload` while wearing the mount set dismounted, and confirm the pre-mount set returns without the primary-set hotkey.
 
 December 30, 2026 Forever Biome `OutOfCombatOnly` combat refresh: `ProcessBiomeEvent` already treated combat as an exclusion, but production never called it on `PLAYER_REGEN_DISABLED` / `PLAYER_REGEN_ENABLED`. `.tools/test_biome_events_lua.js` now drives `OnEnteringCombat` and `RunAllEvents("OnLeavingCombatOrDeath")` and failed before those hooks existed. Live Forever acceptance: stand in a city with an Out of Combat Only social biome set, enter combat, leave combat, and confirm the social set drops and returns without zoning.
@@ -116,8 +124,8 @@ values are outside the harness.
 models editor approval, main relog, alt logout and return with shared account
 data and separate character approvals. It runs the reported movement script
 with production timers, simulated falling and mocked gear calls. It failed
-before the fix at alt logout. For existing scripts, log out on the approving
-character first after updating to populate account retention. In WoW, verify
+before the fix at alt logout. The alt-first regression above covers upgrades
+without requiring the approving character to log in first. In WoW, verify
 editor save, full restart, alt switch, unchanged source and enabled state on
 main, no automatic alt execution, movement delivery and actual gear restoration.
 The reporter's build and SavedVariables are unavailable.
